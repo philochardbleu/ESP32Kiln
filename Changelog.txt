@@ -4,6 +4,7 @@ Unreleased
 - a failed or unplugged thermocouple stops heating at once and aborts the program with alarm
 - Thermal_Runaway now works (30 minutes in default config), stuck SSR detection, safety checks during PID tuning
 - errors shown on the web page
+- added MQTT reporting and commands, with automatic discovery in Home Assistant (needs the espMqttClient library)
 
 2.0 (2026.05.15)
 - modernized UI using current stacks

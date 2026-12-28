@@ -78,6 +78,13 @@ const DEFAULT_PREFS: Record<string, string | number> = {
   DBG_Syslog: 0,
   DBG_Syslog_Srv: "",
   DBG_Syslog_Port: 0,
+  MQTT_Server: "",
+  MQTT_Port: 1883,
+  MQTT_Username: "",
+  MQTT_Password: "",
+  MQTT_Topic: "esp32kiln",
+  MQTT_Interval: 5,
+  MQTT_Control: 1,
 };
 
 const QUICK_PROGRAM = `# Mock quick test (about 8 minutes)

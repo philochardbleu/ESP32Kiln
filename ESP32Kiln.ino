@@ -183,6 +183,9 @@ void setup() {
 
   // Setup program module
   Program_Setup();
+
+  // Setup MQTT reporting (does nothing until MQTT_Server is set)
+  Setup_MQTT();
 }
 
 

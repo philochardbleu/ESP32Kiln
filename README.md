@@ -11,6 +11,7 @@ ESP32Kiln is PID temperature controller, for any task involving high temperature
 - Safety features build in (temperature run out protection, probe failure, SSR failure, kiln insulation failure)
 - Online PIDKiln firmware upgrade with web interface
 - Syslog type, over the network (UDP) logging to remote server
+- MQTT reporting with automatic discovery in Home Assistant
 - ...simply cool and cheap (comparing to commercially available products) all in one solution
 
 ### Sample LCD screens
@@ -184,6 +185,20 @@ This is short version - for detailed one, please see [Wiki documentation](https:
 - Open data/etc/pidkiln.conf and edit your WiFi credentials (if you want to use) and, if you want, some additional parameters.
 - Upload sketch data (from data directory) to ESP32 SPIFFS with help of ESP32FS plugin (in Arduino IDE go to Menu->Tools->ESP32 Sketch Data Upload).
 
+## MQTT and Home Assistant
+
+Install the [espMqttClient](https://github.com/bertmelis/espMqttClient) library, then fill in the "MQTT / Home Assistant" part of the Preferences page: broker address, username and password. The kiln appears by itself in Home Assistant, as a device named "Four".
+
+Topic (with the default `MQTT_Topic`) | Content
+--------|---------
+`esp32kiln/state` | JSON with all the kiln data, every `MQTT_Interval` seconds and at every change of state
+`esp32kiln/status` | `online` or `offline`
+`esp32kiln/command` | `START`, `RESUME`, `PAUSE`, `STOP` or `ABORT`
+
+`MQTT_Control` decides which commands are accepted: 0 - none, 1 - only `PAUSE`, `STOP` and `ABORT` (default), 2 - all of them. `START` works only when a program is loaded and ready. Commands stored by the broker (retained) are always ignored, so a reconnection can not start a firing.
+
+MQTT is not a safety device: the connection is not encrypted, and a command can get lost. Do not rely on it to stop the kiln in an emergency.
+
 ## Documentation
 
 - Most of the documentation you can find on [PIDKiln github page](https://github.com/Saur0o0n/pidkiln/wiki) - so please use it
@@ -194,8 +209,6 @@ This is short version - for detailed one, please see [Wiki documentation](https:
 Almost all, what I had in mind is done.. so not much to write here :)
 Perhaps...
 - RTC clock for better timing and no Internet installations
-- MQTT reporting
-- HomeAssistant integration
 
 
 

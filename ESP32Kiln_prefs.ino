@@ -132,6 +132,8 @@ int pos=0;
 //
 void Prefs_updated_hook(){
 
+  mqtt_reload_config();
+
   // We have running program - update PID parameters
   if(Program_active()){
     KilnPID.SetTunings(Prefs[PRF_PID_KP].value.vfloat,Prefs[PRF_PID_KI].value.vfloat,Prefs[PRF_PID_KD].value.vfloat,Prefs[PRF_PID_POE].value.uint8); // set actual PID parameters
@@ -292,6 +294,35 @@ char tmp[30];
       case PRF_SYSLOG_PORT:
         Prefs[PRF_SYSLOG_PORT].type=UINT16;
         Prefs[PRF_SYSLOG_PORT].value.uint16=0;
+        break;
+
+      case PRF_MQTT_SERVER:
+        Prefs[PRF_MQTT_SERVER].type=STRING;
+        Prefs[PRF_MQTT_SERVER].value.str=strdup("");
+        break;
+      case PRF_MQTT_PORT:
+        Prefs[PRF_MQTT_PORT].type=UINT16;
+        Prefs[PRF_MQTT_PORT].value.uint16=1883;
+        break;
+      case PRF_MQTT_USER:
+        Prefs[PRF_MQTT_USER].type=STRING;
+        Prefs[PRF_MQTT_USER].value.str=strdup("");
+        break;
+      case PRF_MQTT_PASS:
+        Prefs[PRF_MQTT_PASS].type=STRING;
+        Prefs[PRF_MQTT_PASS].value.str=strdup("");
+        break;
+      case PRF_MQTT_TOPIC:
+        Prefs[PRF_MQTT_TOPIC].type=STRING;
+        Prefs[PRF_MQTT_TOPIC].value.str=strdup("esp32kiln");
+        break;
+      case PRF_MQTT_INTERVAL:
+        Prefs[PRF_MQTT_INTERVAL].type=UINT16;
+        Prefs[PRF_MQTT_INTERVAL].value.uint16=5;
+        break;
+      case PRF_MQTT_CONTROL:
+        Prefs[PRF_MQTT_CONTROL].type=UINT8;
+        Prefs[PRF_MQTT_CONTROL].value.uint8=1;
         break;
 
       default:
