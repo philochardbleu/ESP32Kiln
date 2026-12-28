@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2060 1440" width="2060" height="1440" xml:space="preserve" font-family="DejaVu Sans, Verdana, Arial, sans-serif"><rect width="2060" height="1440" fill="#f3f3f0"/>
+<text x="40" y="50" font-size="30" fill="#111" text-anchor="start" font-weight="700" >ESP32Kiln – Schéma 2 : partie secteur du four NABER 16 A (1980)</text>
+<rect x="40" y="70" width="1980" height="64" rx="6" fill="#c40000" stroke="none" stroke-width="2" stroke-dasharray=""/>
+<text x="1030" y="97" font-size="21" fill="#fff" text-anchor="middle" font-weight="700" >DANGER DE MORT ET D’INCENDIE. Schéma de principe, PAS un plan de câblage : l’intérieur du four n’est pas connu.</text>
+<text x="1030" y="123" font-size="18" fill="#fff" text-anchor="middle" font-weight="400" >À compléter puis à raccorder par un électricien qualifié, installation débranchée et absence de tension vérifiée.</text>
+<polyline points="50,165 120,165" fill="none" stroke="#1c4fa0" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="132" y="171" font-size="17" fill="#111" text-anchor="start" font-weight="400" >décrit par le propriétaire ou fixé par le code</text>
+<polyline points="530,165 600,165" fill="none" stroke="#e07b00" stroke-width="6" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="14 8"/>
+<text x="612" y="171" font-size="17" fill="#8a4b00" text-anchor="start" font-weight="700" >SUPPOSÉ, à confirmer sur le four</text>
+<polyline points="980,165 1050,165" fill="none" stroke="#2e9e3f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="1062" y="171" font-size="17" fill="#111" text-anchor="start" font-weight="400" >terre (obligatoire)</text>
+<rect x="690" y="200" width="1330" height="640" rx="14" fill="#fbf1de" stroke="#a08040" stroke-width="3" stroke-dasharray="16 8"/>
+<text x="710" y="232" font-size="19" fill="#7a5a10" text-anchor="start" font-weight="700" >FOUR NABER 1980 – câblage intérieur inconnu</text>
+<polyline points="260,340 310,340" fill="none" stroke="#e07b00" stroke-width="6" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="14 8"/>
+<polyline points="590,340 760,340" fill="none" stroke="#e07b00" stroke-width="6" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="14 8"/>
+<polyline points="1030,340 1200,340" fill="none" stroke="#e07b00" stroke-width="6" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="14 8"/>
+<polyline points="1490,340 1660,340" fill="none" stroke="#e07b00" stroke-width="6" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="14 8"/>
+<rect x="40" y="270" width="220" height="150" rx="10" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="10 6"/>
+<text x="150.0" y="300" font-size="19" fill="#111" text-anchor="middle" font-weight="700" >Réseau</text>
+<text x="150.0" y="326.0" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >230 V monophasé</text>
+<text x="150.0" y="347.6" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >ou 400 V triphasé ?</text>
+<text x="150.0" y="369.2" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >à confirmer</text>
+<rect x="310" y="270" width="280" height="150" rx="10" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="10 6"/>
+<text x="450.0" y="300" font-size="19" fill="#111" text-anchor="middle" font-weight="700" >Protection au tableau</text>
+<text x="450.0" y="326.0" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >disjoncteur 16 A</text>
+<text x="450.0" y="347.6" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >+ différentiel 30 mA</text>
+<text x="450.0" y="369.2" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >à vérifier</text>
+<rect x="760" y="270" width="270" height="150" rx="10" fill="#fff" stroke="#1c4fa0" stroke-width="3" stroke-dasharray=""/>
+<text x="895.0" y="300" font-size="19" fill="#111" text-anchor="middle" font-weight="700" >Relais principal</text>
+<text x="895.0" y="326.0" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >électromécanique, d’origine</text>
+<text x="895.0" y="347.6" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >contacts de puissance</text>
+<rect x="1200" y="270" width="290" height="150" rx="10" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="10 6"/>
+<text x="1345.0" y="300" font-size="19" fill="#111" text-anchor="middle" font-weight="700" >SSR 60 A</text>
+<text x="1345.0" y="326.0" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >bornes 1 ~ et 2 ~</text>
+<text x="1345.0" y="347.6" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >en série avec les résistances</text>
+<text x="1345.0" y="369.2" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >emplacement supposé</text>
+<rect x="1660" y="270" width="320" height="150" rx="10" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="10 6"/>
+<text x="1820.0" y="300" font-size="19" fill="#111" text-anchor="middle" font-weight="700" >Résistances du four</text>
+<text x="1820.0" y="326.0" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >nombre et couplage inconnus</text>
+<text x="1820.0" y="347.6" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >16 A au total ou par phase ?</text>
+<rect x="760" y="520" width="270" height="120" rx="10" fill="#fff" stroke="#1c4fa0" stroke-width="3" stroke-dasharray=""/>
+<text x="895.0" y="550" font-size="19" fill="#111" text-anchor="middle" font-weight="700" >Bobine du relais</text>
+<text x="895.0" y="576.0" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >tension inconnue</text>
+<text x="895.0" y="597.6" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >(24 V ? 230 V ? 400 V ?)</text>
+<polyline points="895,520 895,420" fill="none" stroke="#777" stroke-width="3" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="5 6"/>
+<text x="907" y="476" font-size="15" fill="#555" text-anchor="start" font-weight="400" >actionne</text>
+<rect x="1200" y="500" width="440" height="160" rx="10" fill="#fff" stroke="#1c4fa0" stroke-width="3" stroke-dasharray=""/>
+<text x="1420.0" y="530" font-size="19" fill="#111" text-anchor="middle" font-weight="700" >Régulateur principal d’origine</text>
+<text x="1420.0" y="556.0" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >mode manuel et température maximale</text>
+<text x="1420.0" y="577.6" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >prend la main quand le petit relais s’ouvre</text>
+<text x="1420.0" y="599.2" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >raccordement à la bobine : inconnu</text>
+<polyline points="1200,580 1030,580" fill="none" stroke="#e07b00" stroke-width="6" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="14 8"/>
+<text x="1115" y="566" font-size="26" fill="#e07b00" text-anchor="middle" font-weight="700" >?</text>
+<rect x="310" y="500" width="280" height="180" rx="10" fill="#fff" stroke="#1c4fa0" stroke-width="3" stroke-dasharray=""/>
+<text x="450.0" y="530" font-size="19" fill="#111" text-anchor="middle" font-weight="700" >Petit relais (ESP32)</text>
+<text x="450.0" y="556.0" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >contact COM–NO</text>
+<text x="450.0" y="577.6" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >GPIO 21 HAUT = fermé</text>
+<text x="450.0" y="599.2" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >repos, panne, redémarrage</text>
+<text x="450.0" y="620.8" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >= ouvert</text>
+<polyline points="590,560 760,560" fill="none" stroke="#1c4fa0" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="630" y="546" font-size="15" fill="#1c4fa0" text-anchor="middle" font-weight="400" >alimente</text>
+<polyline points="450,500 450,420" fill="none" stroke="#e07b00" stroke-width="6" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="14 8"/>
+<text x="466" y="468" font-size="16" fill="#8a4b00" text-anchor="start" font-weight="700" >source de la bobine ?</text>
+<rect x="40" y="500" width="220" height="180" rx="10" fill="#e3ecfb" stroke="#1c4fa0" stroke-width="3" stroke-dasharray=""/>
+<text x="150.0" y="530" font-size="19" fill="#111" text-anchor="middle" font-weight="700" >ESP32</text>
+<text x="150.0" y="556.0" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >schéma 1</text>
+<text x="150.0" y="577.6" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >GPIO 21 → petit relais</text>
+<text x="150.0" y="599.2" font-size="16" fill="#111" text-anchor="middle" font-weight="400" >GPIO 19 → SSR</text>
+<polyline points="260,590 310,590" fill="none" stroke="#1c4fa0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="150,680 150,745 1160,745 1160,385 1200,385" fill="none" stroke="#1c4fa0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="300" y="735" font-size="15" fill="#1c4fa0" text-anchor="start" font-weight="400" >commande du SSR en 3,3 V (GPIO 19)</text>
+<polyline points="590,400 672,400 672,805 1960,805" fill="none" stroke="#2e9e3f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="720" y="794" font-size="16" fill="#1d6b2a" text-anchor="start" font-weight="700" >terre : carcasse du four, radiateur du SSR et boîtier métallique</text>
+<polyline points="1820,420 1820,805" fill="none" stroke="#2e9e3f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<circle cx="1820" cy="805" r="7" fill="#2e9e3f"/>
+<polyline points="1430,420 1430,470 1700,470 1700,805" fill="none" stroke="#2e9e3f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<circle cx="1700" cy="805" r="7" fill="#2e9e3f"/>
+<text x="1445" y="461" font-size="15" fill="#1d6b2a" text-anchor="start" font-weight="400" >radiateur</text>
+<rect x="40" y="865" width="630" height="550" rx="10" fill="#fff" stroke="#1c4fa0" stroke-width="3" stroke-dasharray=""/>
+<text x="58" y="897" font-size="19" fill="#1c4fa0" text-anchor="start" font-weight="700" >Ce que fait le petit relais</text>
+<text x="58" y="927" font-size="17" fill="#111" text-anchor="start" font-weight="400" >FERMÉ : cuisson ou réglage PID en cours. Le relais principal</text>
+<text x="58" y="953" font-size="17" fill="#111" text-anchor="start" font-weight="400" >est alimenté, le SSR dose la chauffe.</text>
+<text x="58" y="979" font-size="17" fill="#111" text-anchor="start" font-weight="400" ></text>
+<text x="58" y="1005" font-size="17" fill="#111" text-anchor="start" font-weight="400" >OUVERT : fin de cuisson, abandon, défaut, redémarrage ou coupure</text>
+<text x="58" y="1031" font-size="17" fill="#111" text-anchor="start" font-weight="400" >de l’ESP32. Le four repasse sur son régulateur manuel.</text>
+<text x="58" y="1057" font-size="17" fill="#111" text-anchor="start" font-weight="400" ></text>
+<text x="58" y="1083" font-size="17" fill="#111" text-anchor="start" font-weight="400" >Avant CHAQUE cuisson, mettre le régulateur manuel à zéro / arrêt.</text>
+<text x="58" y="1109" font-size="17" fill="#111" text-anchor="start" font-weight="400" >Sinon, l’ouverture du petit relais n’arrête pas la chauffe.</text>
+<text x="58" y="1135" font-size="17" fill="#111" text-anchor="start" font-weight="400" ></text>
+<text x="58" y="1161" font-size="17" fill="#111" text-anchor="start" font-weight="400" >Un maximum réglé sur le régulateur limite la température,</text>
+<text x="58" y="1187" font-size="17" fill="#111" text-anchor="start" font-weight="400" >mais il n’arrête pas le four : ce n’est pas un remplacement</text>
+<text x="58" y="1213" font-size="17" fill="#111" text-anchor="start" font-weight="400" >du zéro.</text>
+<text x="58" y="1239" font-size="17" fill="#111" text-anchor="start" font-weight="400" ></text>
+<text x="58" y="1265" font-size="17" fill="#111" text-anchor="start" font-weight="400" >Un SSR en panne reste souvent FERMÉ : la chauffe continue.</text>
+<text x="58" y="1291" font-size="17" fill="#111" text-anchor="start" font-weight="400" >Seul le relais principal peut alors couper. À tester à froid,</text>
+<text x="58" y="1317" font-size="17" fill="#111" text-anchor="start" font-weight="400" >puis ne jamais laisser une cuisson sans surveillance.</text>
+<rect x="700" y="865" width="700" height="550" rx="10" fill="#fff" stroke="#a30000" stroke-width="3" stroke-dasharray=""/>
+<text x="718" y="897" font-size="19" fill="#a30000" text-anchor="start" font-weight="700" >À faire vérifier par l’électricien</text>
+<text x="718" y="927" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >1. Monophasé ou triphasé. Un seul SSR ne coupe qu’un fil : en triphasé,</text>
+<text x="718" y="955" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >    ce montage ne convient pas tel quel.</text>
+<text x="718" y="983" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >2. Tension et courant de la bobine du relais principal ; le contact du</text>
+<text x="718" y="1011" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >    petit relais doit les supporter (charge inductive, antiparasite).</text>
+<text x="718" y="1039" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >3. Que l’ouverture du petit relais coupe bien les résistances,</text>
+<text x="718" y="1067" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >    régulateur manuel à zéro, même avec le SSR court-circuité.</text>
+<text x="718" y="1095" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >4. Radiateur du SSR : environ 20 W à évacuer à 16 A, à l’air libre.</text>
+<text x="718" y="1123" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >5. Fusible ultra-rapide adapté au SSR : le disjoncteur ne le protège pas.</text>
+<text x="718" y="1151" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >6. Section des fils (2,5 mm² minimum à 16 A, plus si chaleur), serrage.</text>
+<text x="718" y="1179" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >7. Terre du four, différentiel 30 mA, isolement après plus de 40 ans.</text>
+<text x="718" y="1207" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >8. Séparation nette entre secteur et basse tension dans le boîtier.</text>
+<text x="718" y="1235" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >9. Arrêt d’urgence et limiteur de température indépendants de l’ESP32.</text>
+<text x="718" y="1263" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >10. Thermocouple de l’ESP32 séparé de celui du four, sous gaine</text>
+<text x="718" y="1291" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >    céramique, sans contact possible avec les résistances.</text>
+<text x="718" y="1319" font-size="16.5" fill="#111" text-anchor="start" font-weight="400" >11. Amiante possible (joints, isolants de 1980) : ne pas percer ni gratter.</text>
+<rect x="1430" y="865" width="590" height="550" rx="10" fill="#fff" stroke="#8a4b00" stroke-width="3" stroke-dasharray=""/>
+<text x="1448" y="897" font-size="19" fill="#8a4b00" text-anchor="start" font-weight="700" >Ce qu’il me faut pour finir ce schéma</text>
+<text x="1448" y="927" font-size="17" fill="#111" text-anchor="start" font-weight="400" >• Photo de la plaque signalétique (tension, phases, puissance).</text>
+<text x="1448" y="953" font-size="17" fill="#111" text-anchor="start" font-weight="400" ></text>
+<text x="1448" y="979" font-size="17" fill="#111" text-anchor="start" font-weight="400" >• Schéma électrique du four, s’il existe (notice, ou collé</text>
+<text x="1448" y="1005" font-size="17" fill="#111" text-anchor="start" font-weight="400" >   derrière un panneau).</text>
+<text x="1448" y="1031" font-size="17" fill="#111" text-anchor="start" font-weight="400" ></text>
+<text x="1448" y="1057" font-size="17" fill="#111" text-anchor="start" font-weight="400" >• Photo de l’étiquette du relais principal : on y lit la tension</text>
+<text x="1448" y="1083" font-size="17" fill="#111" text-anchor="start" font-weight="400" >   de la bobine.</text>
+<text x="1448" y="1109" font-size="17" fill="#111" text-anchor="start" font-weight="400" ></text>
+<text x="1448" y="1135" font-size="17" fill="#111" text-anchor="start" font-weight="400" >• Photo du câblage intérieur et du régulateur.</text>
+<text x="1448" y="1161" font-size="17" fill="#111" text-anchor="start" font-weight="400" ></text>
+<text x="1448" y="1187" font-size="17" fill="#111" text-anchor="start" font-weight="400" >• Photo de la prise : 2 pôles + terre, ou 5 broches.</text>
+<text x="1448" y="1213" font-size="17" fill="#111" text-anchor="start" font-weight="400" ></text>
+<text x="1448" y="1239" font-size="17" fill="#111" text-anchor="start" font-weight="400" >Photos à prendre four DÉBRANCHÉ. Si un panneau doit être</text>
+<text x="1448" y="1265" font-size="17" fill="#111" text-anchor="start" font-weight="400" >ouvert, le faire faire par l’électricien.</text></svg>
