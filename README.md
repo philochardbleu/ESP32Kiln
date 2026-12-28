@@ -167,7 +167,7 @@ Low voltage side: ESP32 WROVER, MAX31856, ST7796S LCD, encoder, SSR and small re
 
 ![Low voltage wiring](Documentation/schemas/ESP32Kiln_schema_1_basse_tension.png)
 
-Mains side, for a 16 A NABER kiln from 1980 whose main relay is powered by the small relay. **This is a principle, not a wiring plan**: dashed orange parts are assumptions, to be confirmed and wired by a qualified electrician.
+Mains side, for a single-phase 16 A NABER kiln from 1980 whose main relay is powered by the small relay. **Mains voltage can kill**: this is a principle, the inside of the kiln was not surveyed. Dashed orange parts are assumptions, to be checked on the kiln before wiring; purple parts are recommended additions.
 
 ![Mains side principle](Documentation/schemas/ESP32Kiln_schema_2_secteur.png)
 
