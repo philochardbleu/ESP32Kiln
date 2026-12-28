@@ -105,6 +105,9 @@ char c;
 void setup() {
   char msg[MAX_CHARS_PL];
 
+  // Before anything else - make sure we are not heating
+  Setup_Relays();
+
 // This should disable watchdog killing asynctcp and others - one of this should work :)
 // This is not recommended, but if Webserver/AsyncTCP will hang (that has happen to me) - this will at least do not reset the device (and potentially ruin program).
 // ESP32 will continue to work properly even in AsynTCP will hang - there will be no HTTP connection. If you do not like this - comment out next 6 lines.
@@ -175,11 +178,11 @@ void setup() {
   // Clean logs (if neede) on start - this will also call logs index generator
   Clean_LOGS();
 
+  // Setup all sensors - before program module, which starts reading them right away
+  Setup_Addons();
+
   // Setup program module
   Program_Setup();
-
-  // Setup all sensors/relays
-  Setup_Addons();
 }
 
 

@@ -197,10 +197,13 @@ void api_get_preferences(AsyncWebServerRequest *request) {
 
 // POST /api/preferences
 void api_post_preferences_body(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
-  String body;
-  for (size_t i = 0; i < len; i++) body += (char)data[i];
-  // Store body for processing in the request handler
-  request->_tempObject = strdup(body.c_str());
+  // Body can come in several packets - collect all of them for the request handler
+  if (index == 0 && total <= 8192) {
+    char *buf = (char*)malloc(total + 1);
+    if (buf) { buf[0] = '\0'; request->_tempObject = buf; }
+  }
+  char *buf = (char*)request->_tempObject;
+  if (buf) { memcpy(buf + index, data, len); buf[index + len] = '\0'; }
 }
 
 void api_post_preferences(AsyncWebServerRequest *request) {
@@ -304,6 +307,11 @@ void api_load_program(AsyncWebServerRequest *request) {
   char prname[MAX_FILENAME];
   strncpy(prname, name.c_str(), MAX_FILENAME - 1);
   prname[MAX_FILENAME - 1] = '\0';
+
+  if (Program_active()) {
+    send_json(request, 409, "{\"ok\":false,\"error\":\"A program is running\"}");
+    return;
+  }
 
   if (!Load_program(prname)) {
     Load_program_to_run();
@@ -649,6 +657,8 @@ void ws_push_state() {
   json += ",\"set_temp\":" + String(set_temp, 1);
   json += ",\"int_temp\":" + String(int_temp, 1);
   json += ",\"case_temp\":" + String(case_temp, 1);
+  json += ",\"sensor_ok\":" + String(TempA_status == TC_OK ? "true" : "false");
+  json += ",\"error_text\":\"" + String(Program_error_text()) + "\"";
   json += ",\"heat_pct\":" + String(ht, 1);
   json += ",\"temp_incr\":" + String(temp_incr, 1);
   json += ",\"step\":" + String(Program_run_step + 1);
@@ -693,7 +703,8 @@ void handle_ws_message(AsyncWebSocketClient *client, uint8_t *data, size_t len) 
     if (Program_run_state == PR_RUNNING) ws_pending_cmd = WS_CMD_PAUSE;
     else { ok = false; error = "Not running"; }
   } else if (action == "stop") {
-    if (Program_run_state == PR_RUNNING || Program_run_state == PR_PAUSED) ws_pending_cmd = WS_CMD_STOP;
+    if (Program_run_state == PR_CALIBRATE) ws_pending_cmd = WS_CMD_ABORT;
+    else if (Program_active()) ws_pending_cmd = WS_CMD_STOP;
     else { ok = false; error = "Not running"; }
   } else if (action == "abort") {
     ws_pending_cmd = WS_CMD_ABORT;

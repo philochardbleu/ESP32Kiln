@@ -4,6 +4,8 @@ export interface KilnState {
   set_temp: number;
   int_temp: number;
   case_temp: number;
+  sensor_ok: boolean;
+  error_text: string;
   heat_pct: number;
   temp_incr: number;
   step: number;

@@ -20,9 +20,7 @@ This is an **Arduino IDE sketch** — there is no Makefile or CLI build system.
 - [ESPAsyncWebServer](https://github.com/me-no-dev/ESPAsyncWebServer) + [AsyncTCP](https://github.com/me-no-dev/AsyncTCP)
 - [PID_v1](https://github.com/br3ttb/Arduino-PID-Library/)
 - [PID_AutoTune_v0](https://github.com/tom131313/Arduino-PID-AutoTune-Library) — this variant only (5-argument constructor); copy its `PID_AutoTune_v0` folder
-- [MAX6675](https://github.com/adafruit/MAX6675-library)
 - [u8g2](https://github.com/olikraus/u8g2) (LCD driver)
-- [MAX31855](https://github.com/Saur0o0n/MAX31855) — must use this custom fork (implements dual HSPI for ESP32)
 - [Syslog](https://github.com/arcao/Syslog)
 - [EmonLib](https://github.com/openenergymonitor/EmonLib) (optional, for power meter)
 
@@ -39,7 +37,8 @@ All `.ino` files compile as a **single Arduino sketch**. `ESP32Kiln.h` is the sh
 | [ESP32Kiln_program.ino](ESP32Kiln_program.ino) | Core PID state machine, timer ISR (`onTimer()` every 500ms), program step execution |
 | [ESP32Kiln_http.ino](ESP32Kiln_http.ino) | Async web server, template rendering, REST-like API endpoints, OTA |
 | [ESP32Kiln_LCD.ino](ESP32Kiln_LCD.ino) | All LCD rendering and menu system (largest file, ~1028 lines) |
-| [ESP32Kiln_addons.ino](ESP32Kiln_addons.ino) | MAX31855 thermocouple reads (2 sensors), relay control (SSR/EMR) |
+| [ESP32Kiln_addons.ino](ESP32Kiln_addons.ino) | Thermocouple module reads over HSPI (MAX31856/MAX31855/MAX6675), relay control (SSR/EMR) |
+| [ESP32Kiln_sensor.h](ESP32Kiln_sensor.h) | Sensor data decoding, temperature limits, heating supervision — no Arduino dependency, tested by `test/run.sh` |
 | [ESP32Kiln_input.ino](ESP32Kiln_input.ino) | Rotary encoder interrupt handler, button detection |
 | [ESP32Kiln_net.ino](ESP32Kiln_net.ino) | WiFi setup, NTP sync, OTA initialization |
 | [ESP32Kiln_prefs.ino](ESP32Kiln_prefs.ino) | INI-format config file read/write from SPIFFS |
@@ -69,7 +68,7 @@ The watchdog timer is explicitly disabled in `setup()` to prevent false resets f
 
 Hardware pins are `#define`d at the top of [ESP32Kiln.h](ESP32Kiln.h):
 - **VSPI** → LCD (MOSI=23, MISO=19, CLK=18, CS=5)
-- **HSPI** → MAX31855 thermocouples (MOSI=13, MISO=12, CLK=14, CS=27 primary, CS=15 secondary)
+- **HSPI** → thermocouple modules (MOSI=13, MISO=12, CLK=14, CS=27 primary, CS=15 secondary)
 - Relays: SSR=GPIO19, EMR=GPIO21, Alarm=GPIO26
 - Encoder: Button=GPIO32, S1=GPIO35, S2=GPIO34
 
@@ -77,7 +76,8 @@ Runtime config is in `data/etc/pidkiln.conf` (INI format). Edit this file before
 - `WiFi_SSID` / `WiFi_Password` — required for network features
 - `PID_Kp`, `PID_Ki`, `PID_Kd` — PID tuning parameters
 - `MAX_Temperature` — hard safety ceiling (default 1350°C)
-- `Thermal_Runaway` — minutes before abort (0 = disabled)
+- `Thermal_Runaway` — minutes of heating without temperature rise before abort (0 = disabled)
+- `Thermocouple_Module`, `Thermocouple_Type` — must match the hardware; they also limit the maximum temperature
 
 ## Kiln Program File Format
 

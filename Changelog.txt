@@ -1,3 +1,10 @@
+Unreleased
+- MAX31856 support with thermocouple type selection (K, J, N, R, S, T, E); module and type are preferences. MAX31855 and MAX6675 still work (type K).
+- programs over the measuring range of the thermocouple are refused, and the cut-off follows this range
+- a failed or unplugged thermocouple stops heating at once and aborts the program with alarm
+- Thermal_Runaway now works (30 minutes in default config), stuck SSR detection, safety checks during PID tuning
+- errors shown on the web page
+
 2.0 (2026.05.15)
 - modernized UI using current stacks
 

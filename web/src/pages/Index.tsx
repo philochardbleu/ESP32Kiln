@@ -78,9 +78,15 @@ const Index = () => {
 
   return (
     <div className="flex flex-col gap-4 flex-1 min-h-0">
+      {state.error_text && (
+        <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive bg-destructive/10 p-3 text-sm text-foreground">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" /> {state.error_text}
+        </div>
+      )}
+
       {/* Status Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <StatusMetric icon={Thermometer} label="Kiln Temperature" value={`${Math.round(state.kiln_temp)}°C`} />
+        <StatusMetric icon={Thermometer} label="Kiln Temperature" value={state.sensor_ok ? `${Math.round(state.kiln_temp)}°C` : "--"} />
         <StatusMetric icon={Target} label="Target Temperature" value={`${Math.round(state.set_temp)}°C`} />
         <StatusMetric icon={Layers} label="Program Status" value={`Step ${state.step} of ${state.step_total} - ${state.step_label}`} />
         <StatusMetric icon={Gauge} label="Heat Output" value={`${Math.round(state.heat_pct)}%`} />

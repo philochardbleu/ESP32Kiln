@@ -20,8 +20,8 @@ ESP32Kiln is PID temperature controller, for any task involving high temperature
 
 ## Required components:
 - ESP32-Wrover board (I've used TTGO with MicroSD)
-- MAX31855 breakout board
-- K-type thermocouple
+- MAX31856 breakout board (MAX31855 and MAX6675 also work, but only with K-type)
+- K, S, R, N, J, E or T-type thermocouple
 - DC->AC solid state relay
 
 Kind of optional, but recommended:
@@ -91,26 +91,32 @@ GND	| GND
 34	| S2
 35	| S1
 
-**MAX31855**
+**Thermocouple module (MAX31856 recommended)**
 
-Connected to one of three SPI on ESP32 - called HSPI (MOSI-13, MISO-12, CLK-14) CS-27/15
-Add 10nF capacitor to thermocouple input pins - it's a must to have reliable readout.
+Connected to one of three SPI on ESP32 - called HSPI. Power the module from 3,3V only: ESP32 inputs do not tolerate 5V.
 
-EPS32	| MAX31855 A
---------|---------
-+3.3V	| VCC
-GND	| GND
-12	| SO/DO (slave output/data output)
-14	| SCK (clock)
-27	| CS (chip select)
+ESP32	| MAX31856 | MAX31855 / MAX6675
+--------|----------|---------
++3.3V	| VCC/VIN | VCC
+GND	| GND | GND
+12	| SDO | SO/DO
+13	| SDI | not connected
+14	| SCK | SCK
+27	| CS  | CS
 
-EPS32	| MAX31855 B
---------|---------
-+3.3V	| VCC
-GND	| GND
-12	| SO/DO (slave output/data output)
-14	| SCK (clock)
-15	| CS (chip select)
+FLT/FAULT and DRDY pins of MAX31856 are not used. Put 100nF between T+ and T- on MAX31856 if your board does not have it (10nF for MAX31855).
+
+Choose the module and the thermocouple type in the web preferences (`Thermocouple_Module`, `Thermocouple_Type`):
+
+Module | Types | Highest program temperature
+-------|-------|-----------------
+MAX31856 | K, J, N, R, S, T, E | K 1350, J 1180, N 1280, R and S 1745, T 380, E 980
+MAX31855 | K | 1350
+MAX6675 | K | 1000
+
+These are limits of the electronics, your thermocouple itself may stand less. `MAX_Temperature` applies too, the lower one wins, and going over it aborts the firing: keep some margin for overshoot. Type B is not offered, because MAX31856 can't measure it below 250C. Extension wire and connectors have to be of the same type as the thermocouple.
+
+Optional second module for housing temperature (always type K) shares the same wires, with CS on 15: uncomment `MAXCS2` and set `MAXCS2_MODULE` in ESP32Kiln.h.
 
 **Relays**
 
@@ -124,6 +130,8 @@ ESP32   | EMR (SLA-05VDC-SL-C)
 GND     | GND
 21      | IN
 5-48V*  | VCC
+
+EMR is closed only while a program (or PID tuning) is running. It opens at the end, on any abort and when ESP32 restarts. If this relay hands the kiln over to its own manual regulator, that regulator has to be set to off/zero before every firing - otherwise opening the relay does not stop the heating.
 
 (*) Do not connect 5V from ESP - use external source. This can be any 5V-48V power supply with around 1W power.
 
@@ -169,7 +177,7 @@ This is short version - for detailed one, please see [Wiki documentation](https:
 - Clone git into the Arduino user programs directory (on Linux "/home/username/Arduino/").
 - You have to already have installed ESP32 framework (PIDKiln <v1.2 requires ESP32 <2.0.x, PIDKiln v1.2+ requires ESP32 2.0.x and PIDKiln v1.5+ ESP32 3.x) - if don't, do it now (https://github.com/espressif/arduino-esp32/blob/master/docs/arduino-ide/boards_manager.md).
 - Don't forget about ESP32FS plugin (drop it to "/home/username/Arduino/tools")
-- Install required additional libraries (not all can be installed from Arduino IDE Library Manager): [ESPAsyncWebServer](https://github.com/me-no-dev/ESPAsyncWebServer), [AsyncTCP](https://github.com/me-no-dev/AsyncTCP), [PID Library](https://github.com/br3ttb/Arduino-PID-Library/), [u8g2](https://github.com/olikraus/u8g2) and perhaps [emon](https://github.com/openenergymonitor/EmonLib) if you plan to use power meter. Since PIDKiln 1.1 you also need [Syslog](https://github.com/arcao/Syslog) library. The current code also needs the [MAX6675 library](https://github.com/adafruit/MAX6675-library), the [MAX31855](https://github.com/Saur0o0n/MAX31855) fork (still included) and [this PID AutoTune variant](https://github.com/tom131313/Arduino-PID-AutoTune-Library) (copy its `PID_AutoTune_v0` folder into your Arduino `libraries` folder; the br3ttb and t0mpr1c3 versions do not compile here).
+- Install required additional libraries (not all can be installed from Arduino IDE Library Manager): [ESPAsyncWebServer](https://github.com/me-no-dev/ESPAsyncWebServer), [AsyncTCP](https://github.com/me-no-dev/AsyncTCP), [PID Library](https://github.com/br3ttb/Arduino-PID-Library/), [u8g2](https://github.com/olikraus/u8g2) and perhaps [emon](https://github.com/openenergymonitor/EmonLib) if you plan to use power meter. Since PIDKiln 1.1 you also need [Syslog](https://github.com/arcao/Syslog) library. The current code also needs [this PID AutoTune variant](https://github.com/tom131313/Arduino-PID-AutoTune-Library) (copy its `PID_AutoTune_v0` folder into your Arduino `libraries` folder; the br3ttb and t0mpr1c3 versions do not compile here).
 - Install also (this has changed in PIDKiln v1.1) [my clone of MAX31855](https://github.com/Saur0o0n/MAX31855) - this implements second HW SPI for ESP32.
 - For production use, disable serial debug in PIDKiln.ino - set it on false (''#define DEBUG false'')
 - Compile and upload.
