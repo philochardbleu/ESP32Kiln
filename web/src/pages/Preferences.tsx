@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Wifi, Server, Clock, FileText, Sliders, Shield, Activity } from "lucide-react";
+import { Wifi, Server, Clock, FileText, Sliders, Shield, Activity, Thermometer } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useState, useEffect } from "react";
@@ -109,6 +109,23 @@ const PID_ALGORITHMS = [
   { value: "9", label: "No Overshoot PID" },
 ];
 
+// Same values as TC_MODULE and TC_TYPE in ESP32Kiln_sensor.h
+const TC_MODULES = [
+  { value: "2", label: "MAX31856 (all types)" },
+  { value: "1", label: "MAX31855 (type K)" },
+  { value: "0", label: "MAX6675 (type K, up to 1000°C)" },
+];
+
+const TC_TYPES = [
+  { value: "3", label: "K (up to 1350°C)" },
+  { value: "6", label: "S (up to 1745°C)" },
+  { value: "5", label: "R (up to 1745°C)" },
+  { value: "4", label: "N (up to 1280°C)" },
+  { value: "2", label: "J (up to 1180°C)" },
+  { value: "1", label: "E (up to 980°C)" },
+  { value: "7", label: "T (up to 380°C)" },
+];
+
 const TOGGLE_OPTIONS = [
   { value: "0", label: "Disabled" },
   { value: "1", label: "Enabled" },
@@ -139,7 +156,12 @@ const Preferences = () => {
   }, [prefs]);
 
   const onChange = (name: string, value: string) => {
-    setForm((prev) => ({ ...prev, [name]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [name]: value };
+      // Only the MAX31856 can read something other than type K
+      if (name === "Thermocouple_Module" && value !== "2") next.Thermocouple_Type = "3";
+      return next;
+    });
   };
 
   const saveMutation = useMutation({
@@ -200,13 +222,28 @@ const Preferences = () => {
           <FormRow label="Maximum number of log files to keep (0 = unlimited)" name="LOG_Files_Limit" type="number" value={f("LOG_Files_Limit")} onChange={onChange} />
         </Fieldset>
 
+        <Fieldset icon={<Thermometer className="h-4 w-4 text-primary" />} legend="Thermocouple">
+          <SelectRow label="Thermocouple module" name="Thermocouple_Module" value={f("Thermocouple_Module")} options={TC_MODULES} onChange={onChange} />
+          <SelectRow
+            label="Thermocouple type"
+            name="Thermocouple_Type"
+            value={f("Thermocouple_Type")}
+            options={f("Thermocouple_Module") === "2" ? TC_TYPES : TC_TYPES.filter((t) => t.value === "3")}
+            onChange={onChange}
+          />
+          <p className="text-sm text-muted-foreground">
+            Choose the thermocouple that is really installed: a wrong type gives a wrong temperature and can overheat the kiln.
+            A change made during a firing is applied when it ends.
+          </p>
+        </Fieldset>
+
         <Fieldset icon={<Shield className="h-4 w-4 text-primary" />} legend="Safety">
           <FormRow label="Minimum Temperature (below = error, abort)" name="MIN_Temperature" type="number" value={f("MIN_Temperature")} onChange={onChange} />
           <FormRow label="Maximum Temperature (above = error, abort)" name="MAX_Temperature" type="number" value={f("MAX_Temperature")} onChange={onChange} />
           <FormRow label="Maximum Housing Temperature (above = abort)" name="MAX_Housing_Temperature" type="number" value={f("MAX_Housing_Temperature")} onChange={onChange} />
           <FormRow label="Thermal Runaway timeout (minutes, 0 = disabled)" name="Thermal_Runaway" type="number" value={f("Thermal_Runaway")} onChange={onChange} />
           <FormRow label="Alarm duration after abort (seconds, 0 = disabled)" name="Alarm_Timeout" type="number" value={f("Alarm_Timeout")} onChange={onChange} />
-          <FormRow label="MAX31855 thermocouple error grace count" name="MAX31855_Error_Grace_Count" type="number" value={f("MAX31855_Error_Grace_Count")} onChange={onChange} />
+          <FormRow label="Thermocouple read errors tolerated before abort" name="MAX31855_Error_Grace_Count" type="number" value={f("MAX31855_Error_Grace_Count")} onChange={onChange} />
         </Fieldset>
 
         <Fieldset icon={<Activity className="h-4 w-4 text-primary" />} legend="Debug and Monitoring">

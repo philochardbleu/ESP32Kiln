@@ -73,9 +73,6 @@ uint16_t LCD_history[LCD_HISTORY];
 uint16_t LCD_history_size=0;
 uint16_t LCD_history_step=10;       // seconds between two samples, doubles each time the buffer is full
 
-// Optional text explaining a fault (empty when all is well). Weak: used only if some other file defines it
-const char *Program_error_text() __attribute__((weak));
-
 
 /*
 ** Helping functions
@@ -161,6 +158,13 @@ int LCD_text_wrap(String txt, int x, int y, int width, int max_lines, uint8_t fo
 String LCD_temp(double t){
   if(isnan(t)) return "---";
   return String((int)lround(t));
+}
+
+
+// Measured kiln temperature - no number at all when the thermocouple can't be trusted
+//
+String LCD_kiln_temp(){
+  return LCD_temp(TempA_status==TC_OK ? kiln_temp : NAN);
 }
 
 
@@ -275,7 +279,7 @@ void LCD_message(const String &title, const String &msg, uint32_t color){
 // Refuse actions that would replace or disturb a running program. Returns true if refused
 //
 boolean LCD_refuse_if_active(const String &title){
-  if(!LCD_program_active() && Program_run_state!=PR_CALIBRATE) return false;
+  if(!Program_active()) return false;
   LCD_State=SCR_OTHER;
   LCD_message(title,TXT("Le four est en marche. Arrêtez d'abord le programme en cours.","The kiln is running. Stop the current program first."),C_WARN);
   return true;
@@ -313,7 +317,7 @@ static time_t started=0;
   }
   int pos=elapsed/LCD_history_step;
   while(LCD_history_size<pos) LCD_history[LCD_history_size++]=LCD_NO_SAMPLE;
-  if(LCD_history_size==pos) LCD_history[LCD_history_size++]=isnan(kiln_temp) ? LCD_NO_SAMPLE : (uint16_t)max(0.0,kiln_temp);
+  if(LCD_history_size==pos) LCD_history[LCD_history_size++]=(TempA_status!=TC_OK || isnan(kiln_temp)) ? LCD_NO_SAMPLE : (uint16_t)max(0.0,kiln_temp);
 }
 
 
@@ -425,7 +429,7 @@ boolean enabled[5];
   }
 
   LCD_header(LCD_program_title(Program_run_name));
-  LCD_text(LCD_temp(kiln_temp)+" °C",24,80,F_LARGE,C_HEAT);
+  LCD_text(LCD_kiln_temp()+" °C",24,80,F_LARGE,C_HEAT);
   LCD_text(LCD_State_Names[Program_run_state],SCREEN_W-24,80,F_MEDIUM,C_TEXT,lgfx::middle_right);
 
   LCD_button(TXT("Démarrer","Start"),12,126,146,70,what==0,enabled[0]);
@@ -452,7 +456,7 @@ LCD_Lock lock;
   // Legend with current values
   int x=56,y=302;
   lcd->fillSmoothRoundRect(x,y-3,18,6,3,C_HEAT);
-  x+=26+LCD_text(String(TXT("Mesurée ","Measured "))+LCD_temp(kiln_temp)+" °C",x+26,y,F_SMALL,C_TEXT)+28;
+  x+=26+LCD_text(String(TXT("Mesurée ","Measured "))+LCD_kiln_temp()+" °C",x+26,y,F_SMALL,C_TEXT)+28;
   lcd->fillSmoothRoundRect(x,y-3,18,6,3,C_SET);
   LCD_text(LCD_program_active() ? String(TXT("Consigne ","Set "))+LCD_temp(set_temp)+" °C" : String(TXT("Programme","Program")),x+26,y,F_SMALL,C_TEXT);
   LCD_send();
@@ -468,26 +472,12 @@ void LCD_card(const String &label, const String &value, int x, int y, int w, uin
 }
 
 
-// Text of the current fault, empty if none
-//
-String LCD_fault(){
-String msg;
-  if(Program_error_text) msg=Program_error_text();
-  if(!msg.length() && Program_run_state==PR_ABORTED){
-    if(Program_error==PR_ERR_USER_ABORT) msg=TXT("Abandonné par l'utilisateur","Aborted by the user");
-    else msg=String(TXT("Programme interrompu, erreur ","Program aborted, error "))+Program_error;
-  }
-  if(!msg.length() && isnan(kiln_temp)) msg=TXT("Sonde de température illisible","Temperature probe unreadable");
-  return msg;
-}
-
-
 // Fist Home - kiln temperature and running program information. Works also without any program
 //
 void LCD_display_mainv1(){
 LCD_Lock lock;
 boolean active=LCD_program_active(), driving=active || Program_run_state==PR_CALIBRATE;
-String fault=LCD_fault();
+String fault=Program_error_text();
 time_t now_t=time(NULL);
 uint32_t color;
 
@@ -497,7 +487,7 @@ uint32_t color;
   LCD_header(Program_run_size ? LCD_program_title(Program_run_name) : String(PVer));
 
   // Kiln temperature
-  int w=LCD_text(LCD_temp(kiln_temp),16,104,F_HUGE,C_HEAT);
+  int w=LCD_text(LCD_kiln_temp(),16,104,F_HUGE,C_HEAT);
   LCD_text("°C",16+w+8,76,F_LARGE,C_HEAT);
   LCD_text(TXT("Consigne","Set point"),18,178,F_SMALL,C_MUTED);
   LCD_text(driving ? LCD_temp(set_temp)+" °C" : String("—"),112,177,F_MEDIUM,C_SET);
@@ -522,7 +512,9 @@ uint32_t color;
     }
   }
 #ifdef MAXCS2
-  LCD_text(String(TXT("Carter ","Housing "))+LCD_temp(case_temp)+" °C",312,188,F_SMALL,C_MUTED);
+  LCD_text(String(TXT("Carter ","Housing "))+LCD_temp(case_temp)+" °C",312,190,F_SMALL,C_MUTED);
+#else
+  if(TempA_status==TC_OK) LCD_text(String(TXT("Module ","Board "))+LCD_temp(int_temp)+" °C",312,190,F_SMALL,C_MUTED);
 #endif
 
   // Heating power, times
@@ -555,8 +547,9 @@ uint32_t color;
   }
 
   if(fault.length()){
-    lcd->fillSmoothRoundRect(12,275,SCREEN_W-24,38,8,C_ERROR);
-    LCD_text(LCD_fit(fault,SCREEN_W-48,F_MEDIUM),24,294,F_MEDIUM,C_BG);
+    lcd->fillSmoothRoundRect(12,271,SCREEN_W-24,46,8,C_ERROR);
+    if(LCD_text_width(fault,F_MEDIUM)<=SCREEN_W-44) LCD_text(fault,22,294,F_MEDIUM,C_BG);
+    else LCD_text_wrap(fault,22,273,SCREEN_W-44,2,F_SMALL,C_BG,21);
   }else if(!Program_run_size && !driving){
     LCD_text(TXT("Aucun programme chargé","No program loaded"),18,240,F_MEDIUM,C_TEXT);
     LCD_text(TXT("Appuyez sur le bouton pour ouvrir le menu","Press the knob to open the menu"),18,270,F_SMALL,C_MUTED);
@@ -819,7 +812,7 @@ const char *labels[]={TXT("Température","Temperature"),TXT("Durée de montée",
   else if(what<10) qp[2]+=dir*power[what-7];
   else what=constrain(what+dir,10,12);
 
-  qp[0]=constrain(qp[0],1,(int)Prefs[PRF_MAX_TEMP].value.uint16);
+  qp[0]=constrain(qp[0],1,(int)Max_allowed_temp());
   qp[1]=constrain(qp[1],1,999);
   qp[2]=constrain(qp[2],1,999);
 

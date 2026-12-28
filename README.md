@@ -14,18 +14,18 @@ ESP32Kiln is PID temperature controller, for any task involving high temperature
 - ...simply cool and cheap (comparing to commercially available products) all in one solution
 
 ### Sample LCD screens
-![LCD menu sample](Documentation/images/PIDKiln_LCD_sample2.png)
+![LCD screens](Documentation/images/ESP32Kiln_LCD_ST7796S.png)
 ### Sample Web interface window
 ![Web interface](Documentation/images/PIDKiln-web-chart.png)
 
 ## Required components:
 - ESP32-Wrover board (I've used TTGO with MicroSD)
-- MAX31855 breakout board
-- K-type thermocouple
+- MAX31856 breakout board (MAX31855 and MAX6675 also work, but only with K-type)
+- K, S, R, N, J, E or T-type thermocouple
 - DC->AC solid state relay
 
 Kind of optional, but recommended:
-- 128x65 dot matrix LCD 12864B v2
+- 3.5" 320x480 IPS LCD with ST7796S driver and SPI header (no touch needed)
 - Rotary encoder with button
 
 Optional:
@@ -40,7 +40,6 @@ Total expenses for this set should be around 30-40$
 - ESP32-Wrover board: 11-14$ if exactly like mine, but other ESP32-Wrover you can bought for 6$+
 - MAX31855 board: ~2$
 - K-type thermocouple: 1$-10$ - depending on max temperature it can withstand
-- LCD 12864B: ~5$
 - Encoder: 1$
 - SSR: 4$ + 4$ for radiator
 - 2x10nF capacitors (at least 10nF - with higher capacitance you will have bigger hysteresis, but this actually may be favorable - for now I use 100nF on both MAX31855)
@@ -56,7 +55,7 @@ It is also beneficial, because it has build in flash memory, that I can use for 
 
 MAX31855 comparing to more available MAX6675, is better choice since it allow us to work up to 1350C and it has 3,3V logic.
 
-LC12864B is perhaps not the best choice, but I simply had this one already (I've used if before for my 3D printer). Perhaps later I'll change it. Problem with this LCD is that it has 5V logic. Sometimes it works on 3,3V (depending on version), in my case it does. But since it's one way communication (only MISO) hooking it up to 5V for both logic and back light works and does not crash my board. Clean solution would be to use logic voltage translator (there is plenty of them for 1$).
+The LCD is a 3.5" 320x480 IPS panel with an ST7796S driver, on SPI. It works with 3,3V logic, like the ESP32. Screens are drawn in the PSRAM of the WROVER module, then only what has changed is sent to the LCD.
 
 Relays - Main relay is SSR (Solid State Relay) type. It's because we need to switch it fast and often - SSR can do it, but it will get hot, so make sure you have good radiator. Also if you are going to use cheap Chinese knock offs, make sure it's rated twice the output current of your heater(s).
 All relays may fail, and they may fail in closed (conductive) state. Because of it, I've also implemented second stage EMR (Electromechanical Relay) relay in case of SSR failure. It's mechanical, so it won't get hot too much. This will allow to turn off the kiln, in case of SSR failure, with EMR (and other way around too). This additional relay (SLA-05VDC-SL-C) is optional.
@@ -67,19 +66,25 @@ Initially for kiln housing temperature readout I wanted to use thermistors, but 
 
 **LCD**
 
-Connected to one of three SPI on ESP32 - called VSPI (MOSI-23, MISO-19, CLK-18, CS-5)
+3.5" ST7796S module, connected to one of three SPI on ESP32 - called VSPI. Pins are listed as on the module, from pin 1.
 
 ESP32	| LCD
 --------|---------
-+3.3V	| BLA (this can be also +5V if you wish)
-GND	| BLK
-4	| RST
-GND	| PSB
-+5V	| VCC (This should be - for ESP sake - 3,3V, but my LCD doesn't work with lower voltage. Try first with 3,3V)
-GND	| GND
-5	| RS
-18	| E
-23	| R/W
+GND	| 1 - GND
++3.3V	| 2 - VCC
+18	| 3 - SCL
+23	| 4 - SDA
+4	| 5 - RST
+25	| 6 - DC
+5	| 7 - CS
++3.3V	| 8 - BL (backlight)
+not connected | 9 - SDA-O
+
+**Never connect SDA-O to GPIO 19**, although it is the usual VSPI MISO pin: here GPIO 19 drives the SSR.
+
+If the module has IM0/IM1/IM2 jumpers, all three must be on "1" (4-wire SPI). GPIO 16 and 17 can't be used on a WROVER, they are wired to its PSRAM.
+
+If colours look like a photo negative, or red and blue are swapped, or the picture is corrupted (long wires), change `LCD_INVERT`, `LCD_RGB_ORDER` or `LCD_SPI_HZ` in ESP32Kiln.h. `LCD_FRENCH` selects the language of the screens (1 = French, 0 = English).
 
 **Encoder**
 
@@ -91,26 +96,32 @@ GND	| GND
 34	| S2
 35	| S1
 
-**MAX31855**
+**Thermocouple module (MAX31856 recommended)**
 
-Connected to one of three SPI on ESP32 - called HSPI (MOSI-13, MISO-12, CLK-14) CS-27/15
-Add 10nF capacitor to thermocouple input pins - it's a must to have reliable readout.
+Connected to one of three SPI on ESP32 - called HSPI. Power the module from 3,3V only: ESP32 inputs do not tolerate 5V.
 
-EPS32	| MAX31855 A
---------|---------
-+3.3V	| VCC
-GND	| GND
-12	| SO/DO (slave output/data output)
-14	| SCK (clock)
-27	| CS (chip select)
+ESP32	| MAX31856 | MAX31855 / MAX6675
+--------|----------|---------
++3.3V	| VCC/VIN | VCC
+GND	| GND | GND
+12	| SDO | SO/DO
+13	| SDI | not connected
+14	| SCK | SCK
+27	| CS  | CS
 
-EPS32	| MAX31855 B
---------|---------
-+3.3V	| VCC
-GND	| GND
-12	| SO/DO (slave output/data output)
-14	| SCK (clock)
-15	| CS (chip select)
+FLT/FAULT and DRDY pins of MAX31856 are not used. Put 100nF between T+ and T- on MAX31856 if your board does not have it (10nF for MAX31855).
+
+Choose the module and the thermocouple type in the web preferences (`Thermocouple_Module`, `Thermocouple_Type`):
+
+Module | Types | Highest program temperature
+-------|-------|-----------------
+MAX31856 | K, J, N, R, S, T, E | K 1350, J 1180, N 1280, R and S 1745, T 380, E 980
+MAX31855 | K | 1350
+MAX6675 | K | 1000
+
+These are limits of the electronics, your thermocouple itself may stand less. `MAX_Temperature` applies too, the lower one wins, and going over it aborts the firing: keep some margin for overshoot. Type B is not offered, because MAX31856 can't measure it below 250C. Extension wire and connectors have to be of the same type as the thermocouple.
+
+Optional second module for housing temperature (always type K) shares the same wires, with CS on 15: uncomment `MAXCS2` and set `MAXCS2_MODULE` in ESP32Kiln.h.
 
 **Relays**
 
@@ -124,6 +135,8 @@ ESP32   | EMR (SLA-05VDC-SL-C)
 GND     | GND
 21      | IN
 5-48V*  | VCC
+
+EMR is closed only while a program (or PID tuning) is running. It opens at the end, on any abort and when ESP32 restarts. If this relay hands the kiln over to its own manual regulator, that regulator has to be set to off/zero before every firing - otherwise opening the relay does not stop the heating.
 
 (*) Do not connect 5V from ESP - use external source. This can be any 5V-48V power supply with around 1W power.
 
@@ -169,10 +182,11 @@ This is short version - for detailed one, please see [Wiki documentation](https:
 - Clone git into the Arduino user programs directory (on Linux "/home/username/Arduino/").
 - You have to already have installed ESP32 framework (PIDKiln <v1.2 requires ESP32 <2.0.x, PIDKiln v1.2+ requires ESP32 2.0.x and PIDKiln v1.5+ ESP32 3.x) - if don't, do it now (https://github.com/espressif/arduino-esp32/blob/master/docs/arduino-ide/boards_manager.md).
 - Don't forget about ESP32FS plugin (drop it to "/home/username/Arduino/tools")
-- Install required additional libraries (not all can be installed from Arduino IDE Library Manager): [ESPAsyncWebServer](https://github.com/me-no-dev/ESPAsyncWebServer), [AsyncTCP](https://github.com/me-no-dev/AsyncTCP), [PID Library](https://github.com/br3ttb/Arduino-PID-Library/), [u8g2](https://github.com/olikraus/u8g2) and perhaps [emon](https://github.com/openenergymonitor/EmonLib) if you plan to use power meter. Since PIDKiln 1.1 you also need [Syslog](https://github.com/arcao/Syslog) library. The current code also needs the [MAX6675 library](https://github.com/adafruit/MAX6675-library), the [MAX31855](https://github.com/Saur0o0n/MAX31855) fork (still included) and [this PID AutoTune variant](https://github.com/tom131313/Arduino-PID-AutoTune-Library) (copy its `PID_AutoTune_v0` folder into your Arduino `libraries` folder; the br3ttb and t0mpr1c3 versions do not compile here).
+- Install required additional libraries (not all can be installed from Arduino IDE Library Manager): [ESPAsyncWebServer](https://github.com/me-no-dev/ESPAsyncWebServer), [AsyncTCP](https://github.com/me-no-dev/AsyncTCP), [PID Library](https://github.com/br3ttb/Arduino-PID-Library/), [LovyanGFX](https://github.com/lovyan03/LovyanGFX) (tested with 1.3.2) and perhaps [emon](https://github.com/openenergymonitor/EmonLib) if you plan to use power meter. Since PIDKiln 1.1 you also need [Syslog](https://github.com/arcao/Syslog) library. The current code also needs [this PID AutoTune variant](https://github.com/tom131313/Arduino-PID-AutoTune-Library) (copy its `PID_AutoTune_v0` folder into your Arduino `libraries` folder; the br3ttb and t0mpr1c3 versions do not compile here).
 - Install also (this has changed in PIDKiln v1.1) [my clone of MAX31855](https://github.com/Saur0o0n/MAX31855) - this implements second HW SPI for ESP32.
 - For production use, disable serial debug in PIDKiln.ino - set it on false (''#define DEBUG false'')
-- Compile and upload.
+- Select the board "ESP32 Wrover Module" and the partition scheme "Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)". The partitions.csv file of this project replaces that scheme: it gives two application slots of 1.6 MB (updates over the network keep working) and 832 KB of SPIFFS, on 4 MB of flash. The menu choice is only needed because the default one refuses programs over 1.2 MB. The program must stay under 1 638 400 bytes.
+- Compile and upload, over USB the first time: a network update can't change the partition table. Changing it erases the stored programs, logs and preferences, so save them before if you are upgrading.
 - Open data/etc/pidkiln.conf and edit your WiFi credentials (if you want to use) and, if you want, some additional parameters.
 - Upload sketch data (from data directory) to ESP32 SPIFFS with help of ESP32FS plugin (in Arduino IDE go to Menu->Tools->ESP32 Sketch Data Upload).
 

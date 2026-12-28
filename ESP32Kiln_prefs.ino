@@ -9,6 +9,16 @@
 boolean Change_prefs_value(String item, String value){
   for(uint16_t a=0; a<PRF_end; a++){
     if(item.equalsIgnoreCase(String(PrefsName[a]))){  // we have found an matching prefs value
+      // Wrong thermocouple means wrong temperature - so accept only known values, as a number or a name
+      if(a==PRF_TC_MODULE || a==PRF_TC_TYPE){
+        int v=(a==PRF_TC_MODULE) ? tc_parse_module(value.c_str()) : tc_parse_type(value.c_str());
+        if(v<0){
+          DBG dbgLog(LOG_ERR,"[PREFS]  -> Wrong value for %s: %s\n",PrefsName[a],value.c_str());
+          return false;
+        }
+        Prefs[a].value.uint8=v;
+        return true;
+      }
       if(Prefs[a].type==STRING){
         if(Prefs[a].value.str){
           free(Prefs[a].value.str);
@@ -98,7 +108,11 @@ int pos=0;
         value.trim();
         //DBG Serial.printf("[PREFS] Preference (=@%d) item: '%s' = '%s'\n",pos,item.c_str(),value.c_str());
         
-        if(item.length()>2 && value.length()>0) Change_prefs_value(item,value);
+        if(item.length()>2 && value.length()>0 && !Change_prefs_value(item,value)){
+          // Unknown thermocouple in the file - do not guess: an invalid value blocks heating
+          if(item.equalsIgnoreCase(PrefsName[PRF_TC_TYPE])) Prefs[PRF_TC_TYPE].value.uint8=TC_TYPE_end;
+          if(item.equalsIgnoreCase(PrefsName[PRF_TC_MODULE])) Prefs[PRF_TC_MODULE].value.uint8=TC_MODULE_end;
+        }
       }
     }
 
@@ -119,7 +133,7 @@ int pos=0;
 void Prefs_updated_hook(){
 
   // We have running program - update PID parameters
-  if(Program_run_state==PR_RUNNING || Program_run_state==PR_PAUSED){
+  if(Program_active()){
     KilnPID.SetTunings(Prefs[PRF_PID_KP].value.vfloat,Prefs[PRF_PID_KI].value.vfloat,Prefs[PRF_PID_KD].value.vfloat,Prefs[PRF_PID_POE].value.uint8); // set actual PID parameters
   }
 }
@@ -227,7 +241,7 @@ char tmp[30];
         break;
       case PRF_LOG_LIMIT:
         Prefs[PRF_LOG_LIMIT].type=UINT16;
-        Prefs[PRF_LOG_LIMIT].value.uint16=40;
+        Prefs[PRF_LOG_LIMIT].value.uint16=20;
         break;
 
       case PRF_MIN_TEMP:
@@ -244,7 +258,7 @@ char tmp[30];
         break;
       case PRF_THERMAL_RUN:
         Prefs[PRF_THERMAL_RUN].type=UINT16;
-        Prefs[PRF_THERMAL_RUN].value.uint16=130;
+        Prefs[PRF_THERMAL_RUN].value.uint16=30;
         break;
       case PRF_ALARM_TIMEOUT:
         Prefs[PRF_ALARM_TIMEOUT].type=UINT16;
@@ -252,7 +266,15 @@ char tmp[30];
         break;
       case PRF_ERROR_GRACE_COUNT:
         Prefs[PRF_ERROR_GRACE_COUNT].type=UINT8;
-        Prefs[PRF_ERROR_GRACE_COUNT].value.uint8=0;
+        Prefs[PRF_ERROR_GRACE_COUNT].value.uint8=5;
+        break;
+      case PRF_TC_MODULE:
+        Prefs[PRF_TC_MODULE].type=UINT8;
+        Prefs[PRF_TC_MODULE].value.uint8=TC_MAX31856;
+        break;
+      case PRF_TC_TYPE:
+        Prefs[PRF_TC_TYPE].type=UINT8;
+        Prefs[PRF_TC_TYPE].value.uint8=TC_TYPE_K;
         break;
 
       case PRF_DBG_SERIAL:

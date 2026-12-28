@@ -1,6 +1,7 @@
 #include <PID_v1.h>
 #include <Syslog.h>
 #include <map>
+#include "ESP32Kiln_sensor.h"
 
 
 /* 
@@ -24,9 +25,13 @@ const int MAX_Prog_File_Size=10240;  // maximum file size (bytes) that can be up
 #define SSR1_RELAY_PIN 19
 //#define SSR2_RELAY_PIN 22   // if you want to use additional SSR for second heater, uncoment this
 
-// MAX31855 variables/defs
-#define MAXCS1  27    // for hardware SPI - HSPI (MOSI-13, MISO-12, CLK-14) - 1st device CS-27
+// Thermocouple modules (MAX31856, MAX31855 or MAX6675 - see Thermocouple_Module in preferences)
+#define TC_MOSI 13    // HSPI. Only MAX31856 uses MOSI (SDI)
+#define TC_MISO 12
+#define TC_CLK  14
+#define MAXCS1  27    // kiln thermocouple
 //#define MAXCS2  15    // same SPI - 2nd device CS-15 (comment out if no second thermocouple)
+#define MAXCS2_MODULE TC_MAX31855   // second (housing) module - it can be other then the first one, always with type K
 
 // If you have power meter - uncoment this
 //#define ENERGY_MON_PIN 33       // if you don't use - comment out
@@ -163,6 +168,7 @@ int Program_run_step=-1;          // at which step are we now... (has to be it -
 uint16_t Program_start_temp=0;    // temperature on start of the program
 uint8_t Program_error=0;          // if program finished with errors - remember number
 byte TempA_errors=0,TempB_errors=0; // how many temperature read errors we have skipped
+TC_STATUS TempA_status=TC_STARTING;  // result of last kiln temperature readout
 
 typedef enum { // program menu positions
   PR_NONE,
@@ -195,6 +201,10 @@ typedef enum {
   PR_ERR_MAX31B_INT_ERR,  // failed to read MAX31855 internal temperature on case
   PR_ERR_MAX31B_KPROBE,   // failed to read K-probe temperature on case
   PR_ERR_USER_ABORT,      // user aborted
+  PR_ERR_NO_RISE,         // thermal runaway - heating, but temperature does not follow
+  PR_ERR_HEATER_STUCK,    // temperature is climbing with heater off
+  PR_ERR_PROGRAM_TOO_HOT, // program goes over what is allowed or measurable - not started
+  PR_ERR_NO_SENSOR,       // no valid temperature - not started
   PR_ERR_end
 } PROGRAM_ERROR_STATE;
 
@@ -284,6 +294,8 @@ typedef enum { // program menu positions
   PRF_THERMAL_RUN,
   PRF_ALARM_TIMEOUT,
   PRF_ERROR_GRACE_COUNT,
+  PRF_TC_MODULE,
+  PRF_TC_TYPE,
 
   PRF_DBG_SERIAL,
   PRF_DBG_SYSLOG,
@@ -299,7 +311,7 @@ const char *PrefsName[]={
 "NTP_Server1","NTP_Server2","NTP_Server3","GMT_Offset_sec","Daylight_Offset_sec","Initial_Date","Initial_Time",
 "PID_Algorithm", "PID_Window","PID_Kp","PID_Ki","PID_Kd","PID_POE","PID_Temp_Threshold", "PID_MeasureInterval",
 "LOG_Window","LOG_Files_Limit",
-"MIN_Temperature","MAX_Temperature","MAX_Housing_Temperature","Thermal_Runaway","Alarm_Timeout","MAX31855_Error_Grace_Count",
+"MIN_Temperature","MAX_Temperature","MAX_Housing_Temperature","Thermal_Runaway","Alarm_Timeout","MAX31855_Error_Grace_Count","Thermocouple_Module","Thermocouple_Type",
 "DBG_Serial","DBG_Syslog","DBG_Syslog_Srv","DBG_Syslog_Port",
 };
 

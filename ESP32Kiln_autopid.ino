@@ -19,6 +19,14 @@ PID_ATune aTune(&kiln_temp, &pid_out, &set_temp, &now, DIRECT);
 
 void CalibrateInit()
 {
+    if (Program_active()) return;
+    if (TempA_status != TC_OK) {
+        Program_error = PR_ERR_NO_SENSOR;
+        return;
+    }
+    Program_error = 0;
+    TempA_errors = TempB_errors = 0;
+    pid_out = 0;    // autotuner takes current output as its starting point
     Program_run_state = PR_CALIBRATE;
     measureInterval = Prefs[PRF_PID_MEASURE_INTERVAL].value.uint16;
     tuner_id = Prefs[PRF_PID_ALGORITHM].value.uint8;
@@ -61,6 +69,8 @@ void HandleCalibration(unsigned long now)
     {
         Disable_EMR();
         Disable_SSR();
+        pid_out = 0;
+        set_temp = 0;
         _calP = aTune.GetKp();
         _calI = aTune.GetKi();
         _calD = aTune.GetKd();
@@ -99,7 +109,7 @@ void HandleCalibration(unsigned long now)
         }
     }
 
-    handle_pid(now);
+    Control_heater(now);
     _CALIBRATE_max_temperature = max(_CALIBRATE_max_temperature, kiln_temp);
 }
 
@@ -109,16 +119,8 @@ void CalibrateAbort()
     Program_run_state = PR_ABORTED;
     Disable_EMR();
     Disable_SSR();
+    pid_out = 0;
+    set_temp = 0;
     Close_log_file();
-    DBG dbgLog(LOG_DEBUG, "[PID] Calibration aborted by user");
-}
-
-void handle_pid(unsigned long now)
-{
-    uint16_t pidWindow = Prefs[PRF_PID_WINDOW].value.uint16;
-    if (now - windowStartTime > pidWindow) {
-        windowStartTime += pidWindow;
-    }
-    bool heater = (pid_out * PID_WINDOW_DIVIDER > now - windowStartTime);
-    heater ? Enable_SSR() : Disable_SSR();
+    DBG dbgLog(LOG_DEBUG, "[PID] Calibration aborted");
 }

@@ -15,6 +15,8 @@ const DEFAULT_STATE: KilnState = {
   set_temp: 0,
   int_temp: 0,
   case_temp: 0,
+  sensor_ok: true,
+  error_text: "",
   heat_pct: 0,
   temp_incr: 0,
   step: 0,

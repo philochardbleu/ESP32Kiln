@@ -100,7 +100,7 @@ char str[33];
     LOGFile.printf("End temperature: %.1fC\n",kiln_temp);
     if(Energy_Wattage) LOGFile.printf("Used power: %.1f W/h\n",Energy_Wattage);
     if(Program_error){
-      LOGFile.printf("Program aborted with error: %d\n",Program_error);
+      LOGFile.printf("Program aborted with error: %d - %s\n",Program_error,Program_error_text());
     }
     LOGFile.flush();
     LOGFile.close();
