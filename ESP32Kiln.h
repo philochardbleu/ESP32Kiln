@@ -302,6 +302,14 @@ typedef enum { // program menu positions
   PRF_SYSLOG_SRV,
   PRF_SYSLOG_PORT,
 
+  PRF_MQTT_SERVER,    // empty - MQTT disabled
+  PRF_MQTT_PORT,
+  PRF_MQTT_USER,
+  PRF_MQTT_PASS,
+  PRF_MQTT_TOPIC,
+  PRF_MQTT_INTERVAL,  // seconds between two reports
+  PRF_MQTT_CONTROL,   // 0 - only reporting; 1 - broker can pause/stop a program; 2 - broker can also start/resume it
+
   PRF_end
 } PREFERENCES;
 
@@ -313,6 +321,7 @@ const char *PrefsName[]={
 "LOG_Window","LOG_Files_Limit",
 "MIN_Temperature","MAX_Temperature","MAX_Housing_Temperature","Thermal_Runaway","Alarm_Timeout","MAX31855_Error_Grace_Count","Thermocouple_Module","Thermocouple_Type",
 "DBG_Serial","DBG_Syslog","DBG_Syslog_Srv","DBG_Syslog_Port",
+"MQTT_Server","MQTT_Port","MQTT_Username","MQTT_Password","MQTT_Topic","MQTT_Interval","MQTT_Control",
 };
 
 // Preferences types definitions

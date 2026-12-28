@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Wifi, Server, Clock, FileText, Sliders, Shield, Activity, Thermometer } from "lucide-react";
+import { Wifi, Server, Clock, FileText, Sliders, Shield, Activity, Thermometer, House } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useState, useEffect } from "react";
@@ -136,6 +136,12 @@ const POE_OPTIONS = [
   { value: "1", label: "Proportional on Error" },
 ];
 
+const MQTT_CONTROL_OPTIONS = [
+  { value: "0", label: "Report only, no commands" },
+  { value: "1", label: "Allow pause, stop and abort" },
+  { value: "2", label: "Allow everything, including start and resume" },
+];
+
 const Preferences = () => {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<Record<string, string>>({});
@@ -251,6 +257,16 @@ const Preferences = () => {
           <SelectRow label="Syslog Remote Logging" name="DBG_Syslog" value={f("DBG_Syslog")} options={TOGGLE_OPTIONS} onChange={onChange} />
           <FormRow label="Syslog Server IP" name="DBG_Syslog_Srv" value={f("DBG_Syslog_Srv")} onChange={onChange} />
           <FormRow label="Syslog Server Port" name="DBG_Syslog_Port" type="number" value={f("DBG_Syslog_Port")} onChange={onChange} />
+        </Fieldset>
+
+        <Fieldset icon={<House className="h-4 w-4 text-primary" />} legend="MQTT / Home Assistant">
+          <FormRow label="Broker address (empty = disabled)" name="MQTT_Server" value={f("MQTT_Server")} onChange={onChange} />
+          <FormRow label="Broker port" name="MQTT_Port" type="number" value={f("MQTT_Port")} onChange={onChange} />
+          <FormRow label="Username" name="MQTT_Username" value={f("MQTT_Username")} onChange={onChange} />
+          <FormRow label={'Password (without # " \\)'} name="MQTT_Password" type="password" value={f("MQTT_Password")} onChange={onChange} />
+          <FormRow label="Base topic" name="MQTT_Topic" value={f("MQTT_Topic")} onChange={onChange} />
+          <FormRow label="Report interval (seconds)" name="MQTT_Interval" type="number" value={f("MQTT_Interval")} onChange={onChange} />
+          <SelectRow label="Commands from Home Assistant" name="MQTT_Control" value={f("MQTT_Control")} options={MQTT_CONTROL_OPTIONS} onChange={onChange} />
         </Fieldset>
 
         <div className="flex gap-3">

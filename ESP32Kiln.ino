@@ -184,6 +184,9 @@ void setup() {
   // Setup program module
   Program_Setup();
 
+  // Setup MQTT reporting (does nothing until MQTT_Server is set)
+  Setup_MQTT();
+
   // Leave the last start message (IP address) readable, then open the main screen
   delay(2000);
   LCD_ready=true;

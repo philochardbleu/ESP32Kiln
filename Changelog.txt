@@ -4,6 +4,7 @@ Unreleased
 - a failed or unplugged thermocouple stops heating at once and aborts the program with alarm
 - Thermal_Runaway now works (30 minutes in default config), stuck SSR detection, safety checks during PID tuning
 - errors shown on the web page
+- added MQTT reporting and commands, with automatic discovery in Home Assistant (needs the espMqttClient library)
 - 480x320 colour LCD (ST7796S, SPI) replaces the 128x64 one: new screens in French or English, graph with measured temperature. DC pin is GPIO25. LovyanGFX replaces u8g2
 - commands that can't work are disabled on the LCD, restart asks for confirmation, passwords are hidden, list of programs is loaded without opening the web page first
 - own partition table: 2 x 1.6 MB for the program, 832 KB for files. 20 log files kept instead of 40

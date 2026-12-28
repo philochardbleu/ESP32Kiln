@@ -677,6 +677,9 @@ void Program_Loop(void *parameter)
       ws_pending_cmd = WS_CMD_NONE;
     }
 
+    // MQTT commands and data for the MQTT task
+    mqtt_loop();
+
     // WebSocket periodic push
     ws_loop();
 
