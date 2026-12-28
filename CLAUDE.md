@@ -14,10 +14,10 @@ This is an **Arduino IDE sketch** — there is no Makefile or CLI build system.
 2. **Upload SPIFFS data** (web UI, config, programs): `Tools > ESP32 Sketch Data Upload` (requires [ESP32FS plugin](https://github.com/me-no-dev/arduino-esp32fs-plugin) in `~/Arduino/tools/`).
 3. **Production build:** Set `#define DEBUG false` in [ESP32Kiln.ino](ESP32Kiln.ino) (line ~53) before flashing — otherwise serial debug output is enabled.
 
-**Required ESP32 framework version:** 3.x (PIDKiln v1.5+)
+**Required ESP32 framework version:** 3.3.13 or 4.0.0 (both compile). Tested library versions are listed in the README.
 
 **Required libraries** (not all in Library Manager — install manually):
-- [ESPAsyncWebServer](https://github.com/me-no-dev/ESPAsyncWebServer) + [AsyncTCP](https://github.com/me-no-dev/AsyncTCP)
+- [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer) + [AsyncTCP](https://github.com/ESP32Async/AsyncTCP)
 - [PID_v1](https://github.com/br3ttb/Arduino-PID-Library/)
 - [PID_AutoTune_v0](https://github.com/tom131313/Arduino-PID-AutoTune-Library) — this variant only (5-argument constructor); copy its `PID_AutoTune_v0` folder
 - [LovyanGFX](https://github.com/lovyan03/LovyanGFX) (LCD driver, tested with 1.3.2)
