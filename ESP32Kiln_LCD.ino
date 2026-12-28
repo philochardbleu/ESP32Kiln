@@ -1,5 +1,5 @@
 /*
-** LCD Display components - ST7796S 480x320 SPI colour screen, driven with LovyanGFX
+** LCD Display components - ST7796S SPI colour screen, vertical 320x480, driven with LovyanGFX
 **
 ** Every screen is drawn in a full frame buffer in PSRAM, then LCD_send() copies only the
 ** changed lines to the display. Without PSRAM the same code draws straight on the display.
@@ -211,7 +211,8 @@ int x=SCREEN_W-84,y=26;
 
   lcd->fillScreen(C_BG);
   lcd->fillRect(0,0,SCREEN_W,LCD_HEADER_H,C_PANEL);
-  LCD_text(LCD_fit(title,x-50,F_MEDIUM),12,LCD_HEADER_H/2,F_MEDIUM,C_TEXT);
+  uint8_t font=LCD_text_width(title,F_MEDIUM)<=x-46 ? F_MEDIUM : F_SMALL;
+  LCD_text(LCD_fit(title,x-46,font),12,LCD_HEADER_H/2,font,C_TEXT);
 
   if(WiFi.getMode()==WIFI_AP) wifi=C_SET;
   else if(WiFi.isConnected()) wifi=C_OK;
@@ -260,9 +261,9 @@ void LCD_scrollbar(int start, int count, int rows, int y, int h){
 void LCD_confirm(const String &title, const String &question, const String &detail, boolean yes){
 const char *names[]={TXT("Non","No"),TXT("Oui","Yes")};
   LCD_header(title);
-  LCD_text_wrap(question,24,80,SCREEN_W-48,2,F_MEDIUM,C_TEXT,30);
-  LCD_text_wrap(detail,24,150,SCREEN_W-48,3,F_SMALL,C_MUTED,25);
-  LCD_button_row(names,2,yes ? 1 : 0,250,54);
+  LCD_text_wrap(question,20,90,SCREEN_W-40,3,F_MEDIUM,C_TEXT,32);
+  LCD_text_wrap(detail,20,210,SCREEN_W-40,5,F_SMALL,C_MUTED,26);
+  LCD_button_row(names,2,yes ? 1 : 0,396,64);
   LCD_send();
 }
 
@@ -271,7 +272,7 @@ const char *names[]={TXT("Non","No"),TXT("Oui","Yes")};
 //
 void LCD_message(const String &title, const String &msg, uint32_t color){
   LCD_header(title);
-  LCD_text_wrap(msg,24,130,SCREEN_W-48,4,F_MEDIUM,color,32);
+  LCD_text_wrap(msg,20,150,SCREEN_W-40,7,F_MEDIUM,color,32);
   LCD_send();
 }
 
@@ -291,8 +292,8 @@ boolean LCD_refuse_if_active(const String &title){
 void load_msg(const char *msg){
 LCD_Lock lock;
   lcd->fillScreen(C_BG);
-  LCD_text(PVer,SCREEN_W/2,120,F_LARGE,C_HEAT,lgfx::middle_center);
-  LCD_text(msg,SCREEN_W/2,190,F_MEDIUM,C_TEXT,lgfx::middle_center);
+  LCD_text(PVer,SCREEN_W/2,190,F_LARGE,C_HEAT,lgfx::middle_center);
+  LCD_text(LCD_fit(msg,SCREEN_W-16,F_MEDIUM),SCREEN_W/2,260,F_MEDIUM,C_TEXT,lgfx::middle_center);
   LCD_send();
 }
 
@@ -429,14 +430,11 @@ boolean enabled[5];
   }
 
   LCD_header(LCD_program_title(Program_run_name));
-  LCD_text(LCD_kiln_temp()+" °C",24,80,F_LARGE,C_HEAT);
-  LCD_text(LCD_State_Names[Program_run_state],SCREEN_W-24,80,F_MEDIUM,C_TEXT,lgfx::middle_right);
+  LCD_text(LCD_kiln_temp()+" °C",16,76,F_LARGE,C_HEAT);
+  LCD_text(LCD_State_Names[Program_run_state],SCREEN_W-16,76,F_MEDIUM,C_TEXT,lgfx::middle_right);
 
-  LCD_button(TXT("Démarrer","Start"),12,126,146,70,what==0,enabled[0]);
-  LCD_button(Program_run_state==PR_PAUSED ? TXT("Reprendre","Resume") : "Pause",167,126,146,70,what==1,enabled[1]);
-  LCD_button(TXT("Retour","Return"),322,126,146,70,what==2);
-  LCD_button(TXT("Arrêter","Stop"),12,208,224,70,what==3,enabled[3]);
-  LCD_button(TXT("Abandonner","Abort"),244,208,224,70,what==4,enabled[4]);
+  const char *names[]={TXT("Démarrer","Start"),Program_run_state==PR_PAUSED ? TXT("Reprendre","Resume") : "Pause",TXT("Retour","Return"),TXT("Arrêter","Stop"),TXT("Abandonner","Abort")};
+  for(int a=0;a<5;a++) LCD_button(names[a],12,114+a*72,SCREEN_W-24,62,what==a,enabled[a]);
   LCD_send();
 }
 
@@ -451,12 +449,14 @@ LCD_Lock lock;
   LCD_Main=MAIN_VIEW2;  // just in case...
 
   LCD_header(LCD_program_title(Program_run_name));
-  LCD_graph(Program_run,Program_run_size,Program_run_state!=PR_READY ? (int)Program_start_temp : (int)(isnan(kiln_temp) ? 20 : kiln_temp),56,52,408,208,Program_run_state!=PR_READY);
+  LCD_graph(Program_run,Program_run_size,Program_run_state!=PR_READY ? (int)Program_start_temp : (int)(isnan(kiln_temp) ? 20 : kiln_temp),50,52,254,336,Program_run_state!=PR_READY);
 
   // Legend with current values
-  int x=56,y=302;
+  const int x=50;
+  int y=428;
   lcd->fillSmoothRoundRect(x,y-3,18,6,3,C_HEAT);
-  x+=26+LCD_text(String(TXT("Mesurée ","Measured "))+LCD_kiln_temp()+" °C",x+26,y,F_SMALL,C_TEXT)+28;
+  LCD_text(String(TXT("Mesurée ","Measured "))+LCD_kiln_temp()+" °C",x+26,y,F_SMALL,C_TEXT);
+  y+=26;
   lcd->fillSmoothRoundRect(x,y-3,18,6,3,C_SET);
   LCD_text(LCD_program_active() ? String(TXT("Consigne ","Set "))+LCD_temp(set_temp)+" °C" : String(TXT("Programme","Program")),x+26,y,F_SMALL,C_TEXT);
   LCD_send();
@@ -468,7 +468,7 @@ LCD_Lock lock;
 void LCD_card(const String &label, const String &value, int x, int y, int w, uint32_t color){
   lcd->fillSmoothRoundRect(x,y,w,62,8,C_PANEL);
   LCD_text(label,x+12,y+17,F_SMALL,C_MUTED);
-  LCD_text(LCD_fit(value,w-20,F_MEDIUM),x+12,y+43,F_MEDIUM,color);
+  LCD_text(LCD_fit(value,w-14,F_MEDIUM),x+12,y+43,F_MEDIUM,color);
 }
 
 
@@ -486,13 +486,7 @@ uint32_t color;
 
   LCD_header(Program_run_size ? LCD_program_title(Program_run_name) : String(PVer));
 
-  // Kiln temperature
-  int w=LCD_text(LCD_kiln_temp(),16,104,F_HUGE,C_HEAT);
-  LCD_text("°C",16+w+8,76,F_LARGE,C_HEAT);
-  LCD_text(TXT("Consigne","Set point"),18,178,F_SMALL,C_MUTED);
-  LCD_text(driving ? LCD_temp(set_temp)+" °C" : String("—"),112,177,F_MEDIUM,C_SET);
-
-  // State and step
+  // State
   if(Program_run_state!=PR_NONE){
     switch(Program_run_state){
       case PR_RUNNING: color=C_OK; break;
@@ -500,30 +494,40 @@ uint32_t color;
       case PR_PAUSED: case PR_THRESHOLD: case PR_CALIBRATE: color=C_WARN; break;
       default: color=C_SET; break;
     }
-    lcd->fillSmoothRoundRect(312,54,156,38,8,color);
-    LCD_text(LCD_State_Names[Program_run_state],390,73,F_MEDIUM,C_BG,lgfx::middle_center);
+    lcd->fillSmoothRoundRect(12,48,SCREEN_W-24,36,8,color);
+    LCD_text(LCD_State_Names[Program_run_state],SCREEN_W/2,66,F_MEDIUM,C_BG,lgfx::middle_center);
   }
+
+  // Kiln temperature
+  int w=LCD_text(LCD_kiln_temp(),14,142,F_HUGE,C_HEAT);
+  LCD_text("°C",14+w+8,114,F_LARGE,C_HEAT);
+  LCD_text(TXT("Consigne","Set point"),16,212,F_SMALL,C_MUTED);
+  LCD_text(driving ? LCD_temp(set_temp)+" °C" : String("—"),108,211,F_MEDIUM,C_SET);
+
+  // Step, and housing or sensor board temperature
   if(active && Program_run_step>=0 && Program_run_step<Program_run_size){
-    LCD_text(String(TXT("Étape ","Step "))+(Program_run_step+1)+" / "+Program_run_size,312,114,F_MEDIUM,C_TEXT);
-    if(temp_incr==0) LCD_text(TXT("Maintien à ","Hold at ")+String(Program_run[Program_run_step].temp)+" °C",312,142,F_SMALL,C_MUTED);
+    String target=String(Program_run[Program_run_step].temp)+" °C";
+    LCD_text(String(TXT("Étape ","Step "))+(Program_run_step+1)+" / "+Program_run_size,16,240,F_MEDIUM,C_TEXT);
+    if(temp_incr==0) LCD_text(TXT("Maintien à ","Hold at ")+target,16,266,F_SMALL,C_MUTED);
     else{
-      LCD_text((temp_incr>0 ? TXT("Montée à ","Heating to ") : TXT("Descente à ","Cooling to "))+String(Program_run[Program_run_step].temp)+" °C",312,142,F_SMALL,C_MUTED);
-      LCD_text(String((int)lround(temp_incr*3600))+" °C/h",312,166,F_SMALL,C_MUTED);
+      LCD_text((temp_incr>0 ? TXT("Montée à ","Heating to ") : TXT("Descente à ","Cooling to "))+target,16,266,F_SMALL,C_MUTED);
+      LCD_text(String((int)lround(temp_incr*3600))+" °C/h",SCREEN_W-16,240,F_SMALL,C_MUTED,lgfx::middle_right);
     }
   }
 #ifdef MAXCS2
-  LCD_text(String(TXT("Carter ","Housing "))+LCD_temp(case_temp)+" °C",312,190,F_SMALL,C_MUTED);
+  LCD_text(String(TXT("Carter ","Housing "))+LCD_temp(case_temp)+" °C",SCREEN_W-16,266,F_SMALL,C_MUTED,lgfx::middle_right);
 #else
-  if(TempA_status==TC_OK) LCD_text(String(TXT("Module ","Board "))+LCD_temp(int_temp)+" °C",312,190,F_SMALL,C_MUTED);
+  if(TempA_status==TC_OK) LCD_text(String(TXT("Module ","Board "))+LCD_temp(int_temp)+" °C",SCREEN_W-16,266,F_SMALL,C_MUTED,lgfx::middle_right);
 #endif
 
   // Heating power, times
+  const int x2=164,y1=284,y2=350,cw=144;
   if(Program_run_size || driving){
     float heat=driving ? pid_out/Prefs[PRF_PID_WINDOW].value.uint16*100*PID_WINDOW_DIVIDER : 0;
     heat=constrain(heat,0.0f,100.0f);
-    LCD_card(TXT("Chauffe","Heating"),String((int)lround(heat))+" %",12,204,146,heat>0 ? C_HEAT : C_TEXT);
-    lcd->fillRect(90,244,56,6,C_LINE);
-    lcd->fillRect(90,244,(int)(56*heat/100),6,C_HEAT);
+    LCD_card(TXT("Chauffe","Heating"),String((int)lround(heat))+" %",12,y1,cw,heat>0 ? C_HEAT : C_TEXT);
+    lcd->fillRect(90,y1+40,54,6,C_LINE);
+    lcd->fillRect(90,y1+40,(int)(54*heat/100),6,C_HEAT);
   }
   if(Program_run_size){
     long planned=0;
@@ -531,30 +535,32 @@ uint32_t color;
     for(int a=0;a<Program_run_size;a++) planned+=(Program_run[a].togo+Program_run[a].dwell)*60L;
     if(active){
       long left=Program_run_end-now_t,done=now_t-Program_run_start;
-      LCD_card(TXT("Reste","Time left"),LCD_duration(left),167,204,146,C_TEXT);
-      LCD_card(TXT("Fin prévue","Ends at"),LCD_clock(Program_run_end,left>72000 ? "%d/%m %H:%M" : "%H:%M"),322,204,146,C_TEXT);
+      LCD_card(TXT("Reste","Time left"),LCD_duration(left),x2,y1,cw,C_TEXT);
+      LCD_card(TXT("Début","Started"),LCD_clock(Program_run_start,done>72000 ? "%d/%m %H:%M" : "%H:%M"),12,y2,cw,C_TEXT);
+      LCD_card(TXT("Fin prévue","Ends at"),LCD_clock(Program_run_end,left>72000 ? "%d/%m %H:%M" : "%H:%M"),x2,y2,cw,C_TEXT);
       if(left>=0 && done>=0 && left+done>0) progress=(float)done/(left+done);
     }else{
-      LCD_card(TXT("Durée","Duration"),LCD_duration(planned),167,204,146,C_TEXT);
-      if(Program_run_state!=PR_READY && Program_run_end) LCD_card(TXT("Arrêté le","Ended"),LCD_clock(Program_run_end,"%d/%m %H:%M"),322,204,146,C_TEXT);
-      else LCD_card(TXT("Étapes","Steps"),String(Program_run_size),322,204,146,C_TEXT);
+      LCD_card(TXT("Durée","Duration"),LCD_duration(planned),x2,y1,cw,C_TEXT);
+      LCD_card(TXT("Étapes","Steps"),String(Program_run_size),12,y2,cw,C_TEXT);
+      if(Program_run_state!=PR_READY && Program_run_end) LCD_card(TXT("Arrêté le","Ended"),LCD_clock(Program_run_end,"%d/%m %H:%M"),x2,y2,cw,C_TEXT);
     }
     if(progress>=0 && !fault.length()){
-      lcd->fillSmoothRoundRect(12,288,396,12,6,C_PANEL);
-      if(progress>0.03f) lcd->fillSmoothRoundRect(12,288,(int)(396*progress),12,6,C_OK);
-      LCD_text(String((int)(progress*100))+" %",SCREEN_W-12,294,F_SMALL,C_TEXT,lgfx::middle_right);
+      const int bw=236;
+      lcd->fillSmoothRoundRect(12,438,bw,14,7,C_PANEL);
+      if(progress>0.06f) lcd->fillSmoothRoundRect(12,438,(int)(bw*progress),14,7,C_OK);
+      LCD_text(String((int)(progress*100))+" %",SCREEN_W-12,445,F_MEDIUM,C_TEXT,lgfx::middle_right);
     }
   }
 
   if(fault.length()){
-    lcd->fillSmoothRoundRect(12,271,SCREEN_W-24,46,8,C_ERROR);
-    if(LCD_text_width(fault,F_MEDIUM)<=SCREEN_W-44) LCD_text(fault,22,294,F_MEDIUM,C_BG);
-    else LCD_text_wrap(fault,22,273,SCREEN_W-44,2,F_SMALL,C_BG,21);
+    lcd->fillSmoothRoundRect(6,415,SCREEN_W-12,63,8,C_ERROR);
+    if(LCD_text_width(fault,F_MEDIUM)<=SCREEN_W-32) LCD_text(fault,16,446,F_MEDIUM,C_BG);
+    else LCD_text_wrap(fault,14,416,SCREEN_W-26,3,F_SMALL,C_BG,20);
   }else if(!Program_run_size && !driving){
-    LCD_text(TXT("Aucun programme chargé","No program loaded"),18,240,F_MEDIUM,C_TEXT);
-    LCD_text(TXT("Appuyez sur le bouton pour ouvrir le menu","Press the knob to open the menu"),18,270,F_SMALL,C_MUTED);
+    LCD_text(TXT("Aucun programme chargé","No program loaded"),16,320,F_MEDIUM,C_TEXT);
+    LCD_text(TXT("Appuyez pour ouvrir le menu","Press the knob to open the menu"),16,350,F_SMALL,C_MUTED);
   }else if(Program_run_size && !active){
-    LCD_text(TXT("Tournez le bouton : courbe, puis démarrage","Turn the knob: graph, then start"),18,294,F_SMALL,C_MUTED);
+    LCD_text(TXT("Tournez : courbe, puis démarrage","Turn the knob: graph, then start"),16,445,F_SMALL,C_MUTED);
   }
   LCD_send();
 }
@@ -589,7 +595,7 @@ LCD_Lock lock;
 //
 void LCD_display_menu(){
 LCD_Lock lock;
-const int rows=9,row_h=30,y0=LCD_HEADER_H+6;
+const int rows=9,row_h=47,y0=LCD_HEADER_H+8;
 int start=LCD_list_start(LCD_Menu,M_END,rows);
 
   LCD_State=SCR_MENU;
@@ -609,7 +615,7 @@ int start=LCD_list_start(LCD_Menu,M_END,rows);
 //
 void LCD_display_programs(){
 LCD_Lock lock;
-const int rows=9,row_h=30,y0=LCD_HEADER_H+6;
+const int rows=9,row_h=47,y0=LCD_HEADER_H+8;
 int sel=Find_selected_program();
 
   LCD_State=SCR_PROGRAM_LIST;
@@ -623,7 +629,7 @@ int sel=Find_selected_program();
   for(int a=start; a<Programs_DIR_size && a<start+rows; a++){
     int y=y0+(a-start)*row_h;
     if(a==sel) lcd->fillSmoothRoundRect(8,y,SCREEN_W-20,row_h,6,C_HEAT);
-    LCD_text(LCD_program_title(Programs_DIR[a].filename),20,y+row_h/2,F_MEDIUM,a==sel ? C_BG : C_TEXT);
+    LCD_text(LCD_fit(LCD_program_title(Programs_DIR[a].filename),SCREEN_W-44,F_MEDIUM),20,y+row_h/2,F_MEDIUM,a==sel ? C_BG : C_TEXT);
   }
   LCD_scrollbar(start,Programs_DIR_size,rows,y0,rows*row_h);
   LCD_send();
@@ -667,8 +673,8 @@ int sel=Find_selected_program();
 void LCD_Display_program_full(int dir=0){
 LCD_Lock lock;
 static int pos=0;
-const int rows=8,row_h=30,y0=LCD_HEADER_H+34;
-const int col[]={56,160,274,384};   // right edge of numbers, left to right: step, temperature, ramp, hold
+const int rows=11,row_h=36,y0=LCD_HEADER_H+36;
+const int col[]={30,88,172,254};   // right edge of numbers, left to right: step, temperature, ramp, hold
 
   LCD_State=SCR_PROGRAM_FULL;
   if(!dir) pos=0;
@@ -676,20 +682,20 @@ const int col[]={56,160,274,384};   // right edge of numbers, left to right: ste
   else if(dir<0 && pos>0) pos--;
 
   LCD_header(LCD_program_title(Program_name.c_str()));
-  LCD_text(TXT("Étape","Step"),col[0],LCD_HEADER_H+17,F_SMALL,C_MUTED,lgfx::middle_right);
-  LCD_text(TXT("Cible","Target"),col[1],LCD_HEADER_H+17,F_SMALL,C_MUTED,lgfx::middle_right);
+  LCD_text(TXT("N°","No"),col[0],LCD_HEADER_H+17,F_SMALL,C_MUTED,lgfx::middle_right);
+  LCD_text("°C",col[1],LCD_HEADER_H+17,F_SMALL,C_MUTED,lgfx::middle_right);
   LCD_text(TXT("Durée","Ramp"),col[2],LCD_HEADER_H+17,F_SMALL,C_MUTED,lgfx::middle_right);
   LCD_text(TXT("Maintien","Hold"),col[3],LCD_HEADER_H+17,F_SMALL,C_MUTED,lgfx::middle_right);
-  LCD_text("°C/h",SCREEN_W-16,LCD_HEADER_H+17,F_SMALL,C_MUTED,lgfx::middle_right);
+  LCD_text("°C/h",SCREEN_W-12,LCD_HEADER_H+17,F_SMALL,C_MUTED,lgfx::middle_right);
   for(int a=pos;a<Program_size && a<pos+rows;a++){
     int y=y0+(a-pos)*row_h;
     if((a-pos)%2==0) lcd->fillRect(0,y,SCREEN_W-8,row_h,C_PANEL);
     y+=row_h/2;
     LCD_text(String(a+1),col[0],y,F_MEDIUM,C_MUTED,lgfx::middle_right);
-    LCD_text(String(Program[a].temp)+" °C",col[1],y,F_MEDIUM,C_TEXT,lgfx::middle_right);
+    LCD_text(String(Program[a].temp),col[1],y,F_MEDIUM,C_TEXT,lgfx::middle_right);
     LCD_text(LCD_duration(Program[a].togo*60L),col[2],y,F_MEDIUM,C_TEXT,lgfx::middle_right);
     LCD_text(LCD_duration(Program[a].dwell*60L),col[3],y,F_MEDIUM,C_TEXT,lgfx::middle_right);
-    if(a>0 && Program[a].togo) LCD_text(String(((int)Program[a].temp-(int)Program[a-1].temp)*60/(int)Program[a].togo),SCREEN_W-16,y,F_MEDIUM,C_SET,lgfx::middle_right);
+    if(a>0 && Program[a].togo) LCD_text(String(((int)Program[a].temp-(int)Program[a-1].temp)*60/(int)Program[a].togo),SCREEN_W-12,y,F_MEDIUM,C_SET,lgfx::middle_right);
   }
   LCD_scrollbar(pos,Program_size,rows,y0,rows*row_h);
   LCD_send();
@@ -743,15 +749,15 @@ uint8_t err;
   }
 
   LCD_header(LCD_program_title(Programs_DIR[sel].filename));
-  LCD_text_wrap(Program_desc,12,46,SCREEN_W-24,2,F_SMALL,C_MUTED,23);
-  LCD_graph(Program,Program_size,20,56,104,250,128,false);
-  LCD_text(TXT("Maximum","Maximum"),330,112,F_SMALL,C_MUTED);
-  LCD_text(String(max_t)+" °C",330,136,F_MEDIUM,C_TEXT);
-  LCD_text(TXT("Durée","Duration"),330,166,F_SMALL,C_MUTED);
-  LCD_text(LCD_duration(total),330,190,F_MEDIUM,C_TEXT);
-  LCD_text(TXT("Étapes","Steps"),330,220,F_SMALL,C_MUTED);
-  LCD_text(String(Program_size),330,244,F_MEDIUM,C_TEXT);
-  LCD_button_row(Prog_Menu_Names,Prog_Menu_Size,prog_menu,268,44);
+  LCD_text_wrap(Program_desc,12,46,SCREEN_W-24,3,F_SMALL,C_MUTED,23);
+  LCD_graph(Program,Program_size,20,50,126,254,144,false);
+  LCD_text(TXT("Maximum","Maximum"),12,312,F_SMALL,C_MUTED);
+  LCD_text(String(max_t)+" °C",12,336,F_MEDIUM,C_TEXT);
+  LCD_text(TXT("Durée","Duration"),130,312,F_SMALL,C_MUTED);
+  LCD_text(LCD_duration(total),130,336,F_MEDIUM,C_TEXT);
+  LCD_text(TXT("Étapes","Steps"),244,312,F_SMALL,C_MUTED);
+  LCD_text(String(Program_size),244,336,F_MEDIUM,C_TEXT);
+  for(int a=0;a<Prog_Menu_Size;a++) LCD_button(Prog_Menu_Names[a],12+(a%2)*152,364+(a/2)*56,144,48,a==prog_menu);
   LCD_send();
 }
 
@@ -817,20 +823,20 @@ const char *labels[]={TXT("Température","Temperature"),TXT("Durée de montée",
   qp[2]=constrain(qp[2],1,999);
 
   LCD_header(Menu_Names[M_QUICK_PROGRAM]);
-  for(int a=0;a<3;a++) LCD_text(labels[a],20,76+a*58,F_MEDIUM,C_TEXT);
-  LCD_edit_number(qp[0],4,what<4 ? what : -1,"°C",234,76);
-  LCD_edit_number(qp[1],3,(what>3 && what<7) ? what-4 : -1,"min",260,134);
-  LCD_edit_number(qp[2],3,(what>6 && what<10) ? what-7 : -1,"min",260,192);
-  LCD_button_row(names,3,(int)what-10,250,54);
+  for(int a=0;a<3;a++) LCD_text(labels[a],20,62+a*90,F_MEDIUM,C_TEXT);
+  LCD_edit_number(qp[0],4,what<4 ? what : -1,"°C",70,102);
+  LCD_edit_number(qp[1],3,(what>3 && what<7) ? what-4 : -1,"min",96,192);
+  LCD_edit_number(qp[2],3,(what>6 && what<10) ? what-7 : -1,"min",96,282);
+  for(int a=0;a<3;a++) LCD_button(names[a],12,322+a*52,SCREEN_W-24,46,what==a+10);
   LCD_send();
 }
 
 
-// One "label: value" line
+// One label with its value below
 //
 void LCD_info_line(const String &label, const String &value, int y){
   LCD_text(label,16,y,F_SMALL,C_MUTED);
-  LCD_text(LCD_fit(value,SCREEN_W-216,F_MEDIUM),200,y-1,F_MEDIUM,C_TEXT);
+  LCD_text(LCD_fit(value,SCREEN_W-32,F_MEDIUM),16,y+24,F_MEDIUM,C_TEXT);
 }
 
 
@@ -838,8 +844,8 @@ void LCD_info_line(const String &label, const String &value, int y){
 //
 void LCD_Display_info(){
 LCD_Lock lock;
-int y=64;
-const int row=32;
+int y=58;
+const int row=59;
 wifi_mode_t mode=WiFi.getMode();
 
   LCD_State=SCR_OTHER;
@@ -867,7 +873,7 @@ wifi_mode_t mode=WiFi.getMode();
 void LCD_Display_prefs(int dir=0){
 LCD_Lock lock;
 static int pos=1;
-const int rows=9,row_h=30,y0=LCD_HEADER_H+6;
+const int rows=9,row_h=48,y0=LCD_HEADER_H+4;
 
   LCD_State=SCR_PREFERENCES;
   if(!dir) pos=1;
@@ -888,8 +894,8 @@ const int rows=9,row_h=30,y0=LCD_HEADER_H+6;
     }
     if(strstr(PrefsName[a],"Pass") && value.length() && Prefs[a].type==STRING) value="••••••";
     if((a-pos)%2==0) lcd->fillRect(0,y,SCREEN_W-8,row_h,C_PANEL);
-    LCD_text(LCD_fit(PrefsName[a],240,F_SMALL),12,y+row_h/2,F_SMALL,C_MUTED);
-    LCD_text(LCD_fit(value,204,F_SMALL),SCREEN_W-16,y+row_h/2,F_SMALL,C_TEXT,lgfx::middle_right);
+    LCD_text(LCD_fit(PrefsName[a],SCREEN_W-28,F_SMALL),12,y+14,F_SMALL,C_MUTED);
+    LCD_text(LCD_fit(value,SCREEN_W-28,F_SMALL),12,y+35,F_SMALL,C_TEXT);
   }
   LCD_scrollbar(pos-1,PRF_end-1,rows,y0,rows*row_h);
   LCD_send();
@@ -902,10 +908,10 @@ void LCD_Display_about(){
 LCD_Lock lock;
   LCD_State=SCR_ABOUT;   // Update what are we showing on screen
   LCD_header(Menu_Names[M_ABOUT]);
-  LCD_text(PVer,SCREEN_W/2,110,F_LARGE,C_HEAT,lgfx::middle_center);
-  LCD_text(PDate,SCREEN_W/2,155,F_MEDIUM,C_TEXT,lgfx::middle_center);
-  LCD_text("alejandro.md",SCREEN_W/2,215,F_SMALL,C_MUTED,lgfx::middle_center);
-  LCD_text("github.com/amd989/ESP32Kiln",SCREEN_W/2,240,F_SMALL,C_MUTED,lgfx::middle_center);
+  LCD_text(PVer,SCREEN_W/2,170,F_LARGE,C_HEAT,lgfx::middle_center);
+  LCD_text(PDate,SCREEN_W/2,215,F_MEDIUM,C_TEXT,lgfx::middle_center);
+  LCD_text("alejandro.md",SCREEN_W/2,300,F_SMALL,C_MUTED,lgfx::middle_center);
+  LCD_text("github.com/amd989/ESP32Kiln",SCREEN_W/2,326,F_SMALL,C_MUTED,lgfx::middle_center);
   LCD_send();
 }
 
@@ -951,6 +957,82 @@ static boolean yes=false;
   if(dir) yes=(dir>0);
   LCD_confirm(Menu_Names[M_RESTART],TXT("Redémarrer le contrôleur ?","Restart the controller?"),
               LCD_program_active() ? TXT("Attention : la cuisson en cours sera perdue.","Warning: the current firing will be lost.") : "",yes);
+}
+
+
+// Bar at the bottom while the button is held, until the settings open
+//
+void LCD_hold_progress(int percent){
+LCD_Lock lock;
+  lcd->fillRect(0,SCREEN_H-50,SCREEN_W,50,C_PANEL);
+  LCD_text(TXT("Maintenez : paramètres","Keep holding: settings"),SCREEN_W/2,SCREEN_H-31,F_SMALL,C_TEXT,lgfx::middle_center);
+  lcd->fillRect(12,SCREEN_H-14,SCREEN_W-24,6,C_LINE);
+  lcd->fillRect(12,SCREEN_H-14,(SCREEN_W-24)*min(percent,100)/100,6,C_HEAT);
+  LCD_send();
+}
+
+
+// Thermocouple settings. First call without arguments: read current values
+// Turning moves between lines, or changes the value of a line being edited; pressing edits/confirms
+//
+void LCD_Display_settings(int dir=0, boolean pressed=0){
+LCD_Lock lock;
+static int line=0;          // 0 = type, 1 = module, 2 = save, 3 = cancel
+static boolean edit=false;
+static int module=TC_MAX31856, type=TC_TYPE_K;
+const char *modules[]={"MAX6675","MAX31855","MAX31856"};
+const char *labels[]={TXT("Type de thermocouple","Thermocouple type"),TXT("Module de lecture","Reading module")};
+const char *names[]={TXT("Enregistrer","Save"),TXT("Annuler","Cancel")};
+const char *title=TXT("Paramètres sonde","Probe settings");
+
+  if(LCD_refuse_if_active(title)) return;   // never change the probe during a firing
+  LCD_State=SCR_SETTINGS;
+
+  if(!dir && !pressed){
+    line=0;
+    edit=false;
+    module=Prefs[PRF_TC_MODULE].value.uint8;
+    type=Prefs[PRF_TC_TYPE].value.uint8;
+    if(module>=TC_MODULE_end) module=TC_MAX31856;   // unreadable in the preferences file
+    if(!tc_config_ok(module,type)) type=TC_TYPE_K;
+  }else if(pressed){
+    if(line<2) edit=!edit;
+    else{
+      LCD_State=SCR_OTHER;
+      if(line==2){
+        Prefs[PRF_TC_MODULE].value.uint8=module;
+        Prefs[PRF_TC_TYPE].value.uint8=type;
+        boolean ok=Save_prefs();
+        LCD_message(title,ok ? String(TXT("Enregistré : type ","Saved: type "))+TC_Type_Letters[type]+", "+modules[module]
+                             : String(TXT("Utilisé maintenant, mais impossible de l'enregistrer : mémoire pleine ?","In use now, but could not be saved: storage full?")),ok ? C_OK : C_ERROR);
+        delay(1500);
+      }
+      LCD_Main=MAIN_VIEW1;
+      LCD_display_main_view();
+      return;
+    }
+  }else if(!edit) line=constrain(line+dir,0,3);
+  else if(line==1){
+    module=constrain(module+dir,0,TC_MODULE_end-1);
+    if(!tc_config_ok(module,type)) type=TC_TYPE_K;    // the other modules read only type K
+  }else if(tc_config_ok(module,type+dir)) type+=dir;
+
+  LCD_header(title);
+  for(int a=0;a<2;a++){
+    int y=52+a*92;
+    boolean sel=(a==line);
+    lcd->fillSmoothRoundRect(12,y,SCREEN_W-24,84,8,(sel && !edit) ? C_HEAT : C_PANEL);
+    LCD_text(labels[a],26,y+20,F_SMALL,(sel && !edit) ? C_BG : C_MUTED);
+    if(sel && edit) lcd->fillSmoothRoundRect(20,y+36,SCREEN_W-40,42,6,C_HEAT);
+    LCD_text(a ? String(modules[module]) : String(TXT("Type ","Type "))+TC_Type_Letters[type],SCREEN_W/2,y+57,F_MEDIUM,sel ? C_BG : C_SET,lgfx::middle_center);
+  }
+  LCD_text(String(TXT("Température maximale : ","Maximum temperature: "))+min(Prefs[PRF_MAX_TEMP].value.uint16,tc_max_temp(module,type))+" °C",16,254,F_SMALL,C_TEXT);
+  if(edit) LCD_text_wrap(TXT("Tournez pour changer, appuyez pour valider","Turn to change, press to confirm"),16,274,SCREEN_W-32,2,F_SMALL,C_MUTED,24);
+  else if(module!=TC_MAX31856) LCD_text_wrap(TXT("Ce module ne lit que le type K","This module reads only type K"),16,274,SCREEN_W-32,2,F_SMALL,C_WARN,24);
+  else LCD_text_wrap(TXT("Choisissez le type marqué sur votre sonde","Choose the type marked on your probe"),16,274,SCREEN_W-32,2,F_SMALL,C_MUTED,24);
+  LCD_button(names[0],12,346,SCREEN_W-24,56,line==2);
+  LCD_button(names[1],12,410,SCREEN_W-24,56,line==3);
+  LCD_send();
 }
 
 

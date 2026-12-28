@@ -81,6 +81,10 @@ GND	| 1 - GND
 +3.3V	| 8 - BL (backlight)
 not connected | 9 - SDA-O
 
+The screen is used vertically (320x480). If it is upside down, set `LCD_ROTATION` to 2 in ESP32Kiln.h.
+
+Hold the encoder button for 5 seconds to open the thermocouple settings (type and module). They are not available while the kiln is running.
+
 **Never connect SDA-O to GPIO 19**, although it is the usual VSPI MISO pin: here GPIO 19 drives the SSR.
 
 If the module has IM0/IM1/IM2 jumpers, all three must be on "1" (4-wire SPI). GPIO 16 and 17 can't be used on a WROVER, they are wired to its PSRAM.

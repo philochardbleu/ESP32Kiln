@@ -54,10 +54,11 @@ boolean Change_prefs_value(String item, String value){
 }
 
 
-// Save prefs to file
+// Save prefs to file. Returns false if they could not be written
 //
-void Save_prefs(){
+boolean Save_prefs(){
 File prf;
+boolean ok=false;
 
   DBG dbgLog(LOG_INFO,"[PREFS] Writing prefs to file");
   if(prf=SPIFFS.open(PREFS_FILE,"w")){
@@ -77,8 +78,10 @@ File prf;
       }
     }
     prf.flush();
+    ok=!prf.getWriteError();
     prf.close();
   }
+  return ok;
 }
 
 
