@@ -162,13 +162,17 @@ ESP   | Relay/Buzzer
 GND   | GND
 26    | +3,3V
 
-**Minimal configuration of PIDKiln**
+**Wiring diagrams (in French)**
 
-![PIDkiln minimal wiring](Documentation/PIDKiln_Wiring-min.png)
+Low voltage side: ESP32 WROVER, MAX31856, ST7796S LCD, encoder, SSR and small relay.
 
-**Standard configuration of PIDKiln**
+![Low voltage wiring](Documentation/schemas/ESP32Kiln_schema_1_basse_tension.png)
 
-![PIDkiln wiring](Documentation/PIDKiln_Wiring.png)
+Mains side, for a single-phase 16 A NABER kiln from 1980 whose main relay is powered by the small relay. **Mains voltage can kill**: this is a principle, the inside of the kiln was not surveyed. Dashed orange parts are assumptions, to be checked on the kiln before wiring; purple parts are recommended additions.
+
+![Mains side principle](Documentation/schemas/ESP32Kiln_schema_2_secteur.png)
+
+GPIO 34 and 35 have no internal pull-up: the encoder module needs its own (10k to 3,3V). Both diagrams also exist as SVG in [Documentation/schemas](Documentation/schemas). The older drawings, for the ST7920 LCD, are still in [Documentation](Documentation/PIDKiln_Wiring.png): do not use them with this LCD.
 
 ## Power consideration
 
