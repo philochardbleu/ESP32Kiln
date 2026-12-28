@@ -125,14 +125,14 @@ uint8_t d[17]={0};
 const char *TC_status_text(TC_STATUS st){
   switch(st){
     case TC_OK: return "";
-    case TC_STARTING: return "Thermocouple module is starting";
-    case TC_NO_RESPONSE: return "Thermocouple module not responding (check wiring and Thermocouple module setting)";
-    case TC_OPEN: return "Thermocouple disconnected or broken";
-    case TC_FAULT: return "Thermocouple wire shorted";
-    case TC_RANGE: return "Temperature outside of thermocouple range";
-    case TC_BAD_CONFIG: return "Thermocouple type not supported by this module (MAX31855 and MAX6675 read only type K)";
+    case TC_STARTING: return TXT("Démarrage du module de la sonde","Thermocouple module is starting");
+    case TC_NO_RESPONSE: return TXT("Le module de la sonde ne répond pas (vérifiez le câblage et le module choisi)","Thermocouple module not responding (check wiring and Thermocouple module setting)");
+    case TC_OPEN: return TXT("Thermocouple débranché ou cassé","Thermocouple disconnected or broken");
+    case TC_FAULT: return TXT("Fil du thermocouple en court-circuit","Thermocouple wire shorted");
+    case TC_RANGE: return TXT("Température hors de la plage du thermocouple","Temperature outside of thermocouple range");
+    case TC_BAD_CONFIG: return TXT("Type de thermocouple non lu par ce module (MAX31855 et MAX6675 : type K seulement)","Thermocouple type not supported by this module (MAX31855 and MAX6675 read only type K)");
   }
-  return "Unknown thermocouple error";
+  return TXT("Erreur de thermocouple inconnue","Unknown thermocouple error");
 }
 
 

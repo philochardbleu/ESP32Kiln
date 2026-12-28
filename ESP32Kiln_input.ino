@@ -24,14 +24,14 @@ void ICACHE_RAM_ATTR handleInterrupt ();
 void pressed_menu(){
   switch(LCD_Menu){
     case M_SCR_MAIN_VIEW: LCD_display_main_view(); break;
-    case M_LIST_PROGRAMS: LCD_display_programs(); break;
+    case M_LIST_PROGRAMS: Load_programs_dir(); LCD_display_programs(); break;
     case M_QUICK_PROGRAM: LCD_Display_quick_program(0,0); break;
     case M_INFORMATIONS: LCD_Display_info(); break;
     case M_PREFERENCES: LCD_Display_prefs(); break;
     case M_CONNECT_WIFI: LCD_Reconect_WiFi(); break;
     case M_ABOUT: LCD_Display_about(); break;
     case M_PID: LCD_Display_pid(); break;
-    case M_RESTART: Restart_ESP(); break;
+    case M_RESTART: LCD_Display_restart(); break;
     default: break;
   }
 }
@@ -50,6 +50,7 @@ void button_Short_Press(){
   else if(LCD_State==SCR_PROGRAM_FULL) LCD_Display_program_summary(0,1);
   else if(LCD_State==SCR_QUICK_PROGRAM) LCD_Display_quick_program(0,2);
   else if(LCD_State==SCR_PID) LCD_Display_pid(0,1);
+  else if(LCD_State==SCR_RESTART) LCD_Display_restart(0,1);
   else LCD_display_menu();  // if pressed something else - go back to menu
 }
 
@@ -112,6 +113,7 @@ void Rotate(){
   else if(LCD_State==SCR_PREFERENCES) LCD_Display_prefs(encoderValue);
   else if(LCD_State==SCR_QUICK_PROGRAM) LCD_Display_quick_program(encoderValue,1);
   else if(LCD_State==SCR_PID) LCD_Display_pid(encoderValue,0);
+  else if(LCD_State==SCR_RESTART) LCD_Display_restart(encoderValue,0);
 }
 
 
@@ -123,8 +125,15 @@ void Rotate(){
 // Main input loop task function
 //
 void Input_Loop(void * parameter) {
+unsigned long last_refresh=0;
 
   for(;;){
+    if(!LCD_ready){   // still booting - ignore the encoder
+      encoderButton=0;
+      encoderValue=0;
+      vTaskDelay(50 / portTICK_PERIOD_MS);
+      continue;
+    }
     if(encoderButton){
       vTaskDelay( ENCODER_BUTTON_DELAY / portTICK_PERIOD_MS );
       if(digitalRead(ENCODER0_BUTTON)!=LOW){ // Button is still pressed - skip, perhaps it's a long press
@@ -142,8 +151,11 @@ void Input_Loop(void * parameter) {
       Rotate(); // encoderValue is global..
       DBG dbgLog(LOG_DEBUG,"[INPUT] Encoder rotated %d\n",encoderValue);
       encoderValue=0;
+    }else if(millis()-last_refresh>=1000){  // all periodic drawing is done here, so the heater control task never waits for the LCD
+      last_refresh=millis();
+      LCD_refresh();
     }
-    yield();
+    vTaskDelay(10 / portTICK_PERIOD_MS);
   }
 }
 
@@ -188,7 +200,7 @@ void Setup_Input() {
 //  xTaskCreate(
               Input_Loop,       /* Task function. */
               "Input_loop",     /* String with name of task. */
-              8192,             /* Stack size in bytes. */
+              10240,            /* Stack size in bytes. */
               NULL,             /* Parameter passed as input of the task */
               1,                /* Priority of the task. */
               NULL,0);            /* Task handle. */

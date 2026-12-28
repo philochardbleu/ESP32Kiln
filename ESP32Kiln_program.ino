@@ -147,7 +147,10 @@ File dir,file;
   DBG dbgLog(LOG_INFO,"[PRG] Loading directory...\n");
   while(dir.openNextFile()) count++;  // not the prettiest - but we count files first to do proper malloc without fragmenting memory
   DBG dbgLog(LOG_DEBUG,"[PRG]\tcounted %d files\n",count);
+  char selected[MAX_PROGNAME+1]="";   // keep the current selection when the list is reloaded
   if(Programs_DIR){
+    int s=Find_selected_program();
+    if(s>=0) strcpy(selected,Programs_DIR[s].filename);
     free(Programs_DIR);
     Programs_DIR=NULL;
   }
@@ -193,7 +196,11 @@ File dir,file;
       }    
    }
 
-  if(Programs_DIR_size) Programs_DIR[0].sel=1; // make first program selected if we have at least one
+  if(Programs_DIR_size){  // select the same program as before, or the first one
+    int s=0;
+    for(int a=0; a<Programs_DIR_size; a++) if(!strcmp(Programs_DIR[a].filename,selected)) s=a;
+    Programs_DIR[s].sel=1;
+  }
   return 0;
 }
 
@@ -269,20 +276,20 @@ boolean Program_active(){
 //
 const char *Program_error_text(){
   switch(Program_error){
-    case PR_ERR_TOO_HOT: return "Maximum temperature exceeded";
-    case PR_ERR_TOO_COLD: return "Temperature below minimum";
-    case PR_ERR_TOO_HOT_HOUSING: return "Housing too hot";
-    case PR_ERR_MAX31A_NC: return "Kiln thermocouple module stopped responding";
+    case PR_ERR_TOO_HOT: return TXT("Température maximale dépassée","Maximum temperature exceeded");
+    case PR_ERR_TOO_COLD: return TXT("Température sous le minimum","Temperature below minimum");
+    case PR_ERR_TOO_HOT_HOUSING: return TXT("Carter du four trop chaud","Housing too hot");
+    case PR_ERR_MAX31A_NC: return TXT("Le module de la sonde du four ne répond plus","Kiln thermocouple module stopped responding");
     case PR_ERR_MAX31A_INT_ERR:
-    case PR_ERR_MAX31A_KPROBE: return "Kiln thermocouple failed";
-    case PR_ERR_MAX31B_NC: return "Housing thermocouple module stopped responding";
+    case PR_ERR_MAX31A_KPROBE: return TXT("Sonde du four en défaut","Kiln thermocouple failed");
+    case PR_ERR_MAX31B_NC: return TXT("Le module de la sonde du carter ne répond plus","Housing thermocouple module stopped responding");
     case PR_ERR_MAX31B_INT_ERR:
-    case PR_ERR_MAX31B_KPROBE: return "Housing thermocouple failed";
-    case PR_ERR_USER_ABORT: return "Aborted by user";
-    case PR_ERR_NO_RISE: return "Heating, but temperature does not rise";
-    case PR_ERR_HEATER_STUCK: return "Heater is off, but temperature keeps rising - SSR stuck? Cut the power!";
-    case PR_ERR_PROGRAM_TOO_HOT: return "Not started: program is hotter than the maximum temperature or the thermocouple range";
-    case PR_ERR_NO_SENSOR: if(TempA_status==TC_OK) return "Not started: thermocouple was not ready"; break;
+    case PR_ERR_MAX31B_KPROBE: return TXT("Sonde du carter en défaut","Housing thermocouple failed");
+    case PR_ERR_USER_ABORT: return TXT("Abandonné par l'utilisateur","Aborted by user");
+    case PR_ERR_NO_RISE: return TXT("Le four chauffe mais la température ne monte pas","Heating, but temperature does not rise");
+    case PR_ERR_HEATER_STUCK: return TXT("Chauffe coupée mais la température monte : SSR bloqué ? Coupez le courant !","Heater is off, but temperature keeps rising - SSR stuck? Cut the power!");
+    case PR_ERR_PROGRAM_TOO_HOT: return TXT("Non démarré : programme au-dessus du maximum autorisé ou de la plage de la sonde","Not started: program is hotter than the maximum temperature or the thermocouple range");
+    case PR_ERR_NO_SENSOR: if(TempA_status==TC_OK) return TXT("Non démarré : la sonde n'était pas prête","Not started: thermocouple was not ready"); break;
   }
   return TC_status_text(TempA_status);
 }
@@ -613,10 +620,6 @@ void Program_Loop(void *parameter)
         Read_Energy_INPUT();
       }
 #endif
-      // Do Home screen refreshing if there is a program and if it's running
-      if (LCD_State == SCR_MAIN_VIEW && Program_run_size && LCD_Main == MAIN_VIEW1)
-        LCD_display_mainv1();
-
       // Calibrate
       if (Program_run_state == PR_CALIBRATE)
       {
@@ -633,8 +636,6 @@ void Program_Loop(void *parameter)
           if (cnt1 == 9)
           {
             cnt1 = 0;
-            if (LCD_Main == MAIN_VIEW2 && (Program_run_state == PR_RUNNING || Program_run_state == PR_PAUSED))
-              LCD_display_mainv2();
             DBG dbgLog(LOG_INFO, "[PRG] Pid_out RAW:%.2f Pid_out:%.2f Now-window:%d WindowSize:%d Prg_state:%d\n", pid_out, pid_out * PID_WINDOW_DIVIDER, (now - windowStartTime), Prefs[PRF_PID_WINDOW].value.uint16, (byte)Program_run_state);
           }
         }

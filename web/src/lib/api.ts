@@ -61,6 +61,9 @@ async function apiFetch<T>(
   if (contentType.includes("application/json")) {
     return res.json();
   }
+  if (contentType.startsWith("image/")) {
+    return (await res.blob()) as unknown as T;
+  }
   return res.text() as unknown as T;
 }
 
@@ -116,7 +119,7 @@ export const api = {
 
   getDebug: () => apiFetch<Record<string, unknown>>("/api/debug"),
 
-  getLcdScreenshot: () => apiFetch<string>("/api/lcd-screenshot"),
+  getLcdScreenshot: () => apiFetch<Blob>("/api/lcd-screenshot"),
 
   getChartData: () =>
     apiFetch<{ profile: unknown[]; log_file: string; program_name: string; start_time: number }>(

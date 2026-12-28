@@ -75,7 +75,8 @@ typedef enum {
   SCR_ABOUT,          // short info screen
   SCR_PREFERENCES,    // show current preferences
   SCR_OTHER,          // some other screens like about that are stateless
-  SCR_PID             // PID tuning screen
+  SCR_PID,            // PID tuning screen
+  SCR_RESTART         // restart confirmation
 } LCD_State_enum;
 
 typedef enum { // different main screens
@@ -102,7 +103,15 @@ LCD_State_enum LCD_State=SCR_MAIN_VIEW;          // global variable to keep trac
 LCD_MAIN_View_enum LCD_Main=MAIN_VIEW1;          // main screen has some views - where are we
 LCD_SCR_MENU_Item_enum LCD_Menu=M_SCR_MAIN_VIEW; // menu items
 
-const char *Menu_Names[] = {"1) Home", "2) List programs", "3) Quick program", "4) Information", "5) Preferences", "6) Reconnect WiFi", "7) About", "8) PID Tune", "9) Restart"};
+// Language of the LCD screens: 1 = French, 0 = English
+#define LCD_FRENCH 1
+#if LCD_FRENCH
+#define TXT(fr,en) fr
+#else
+#define TXT(fr,en) en
+#endif
+
+const char *Menu_Names[] = {TXT("Accueil","Home"), TXT("Programmes","Programs"), TXT("Programme rapide","Quick program"), TXT("Informations","Information"), TXT("Réglages","Preferences"), TXT("Reconnecter le WiFi","Reconnect WiFi"), TXT("À propos","About"), TXT("Auto-réglage PID","PID auto-tune"), TXT("Redémarrer","Restart")};
 
 typedef enum { // program menu positions
   P_EXIT,
@@ -112,16 +121,27 @@ typedef enum { // program menu positions
   P_end
 } LCD_PSCR_MENU_Item_enum;
 
-const char *Prog_Menu_Names[] = {"Exit","Show","Load","Del."};
+const char *Prog_Menu_Names[] = {TXT("Retour","Exit"),TXT("Détail","Show"),TXT("Charger","Load"),TXT("Effacer","Delete")};
 const uint8_t Prog_Menu_Size=4;
 
-#define SCREEN_W 128   // LCD screen width and height
-#define SCREEN_H 64
-#define MAX_CHARS_PL SCREEN_W/3  // char can have min. 3 points on screen
+/*
+** ST7796S LCD, 3.5" 320x480, 4-wire SPI (VSPI), used in landscape
+**
+** Never connect SDA-O (the LCD's data output): the usual VSPI MISO pin is GPIO19, which drives the SSR here.
+*/
+#define LCD_SCK    18
+#define LCD_MOSI   23   // SDA on LCD
+#define LCD_CS      5
+#define LCD_DC     25
+#define LCD_RESET   4
+#define LCD_SPI_HZ 26666666   // lower it (e.g. 10000000) if the picture is corrupted with long wires
+#define LCD_ROTATION 1        // landscape; 3 = upside down
+#define LCD_INVERT true       // IPS panels need it; set false if the colours look like a photo negative
+#define LCD_RGB_ORDER false   // set true if red and blue are swapped
 
-const uint8_t SCR_MENU_LINES=5;   // how many menu lines should be print
-const uint8_t SCR_MENU_SPACE=2;   // pixels spaces between lines
-const uint8_t SCR_MENU_MIDDLE=3;  // middle of the menu, where choosing will be possible
+#define SCREEN_W 480   // LCD screen width and height
+#define SCREEN_H 320
+#define MAX_CHARS_PL 64  // buffer size for short messages
 
 /*
 ** Kiln program variables
@@ -355,15 +375,12 @@ struct Session {
 Session sessions[MAX_SESSIONS];
 
 /*
-** LCD screenshot: copy of the last frame sent to the display (GET /api/lcd-screenshot)
-** 1 KiB covers the 128x64 ST7920 full buffer; guarded by a spinlock because the
-** LCD code and the async web server run on different tasks
+** LCD frame currently on the display, RGB565 big endian, in PSRAM (NULL without PSRAM)
+** Read by GET /api/lcd-screenshot
 */
-#define LCD_SNAPSHOT_SIZE 1024
-uint8_t LCD_snapshot[LCD_SNAPSHOT_SIZE];
-uint8_t LCD_snapshot_tw = 0, LCD_snapshot_th = 0;  // buffer size in 8x8 tiles
-bool LCD_snapshot_valid = false;
-portMUX_TYPE LCD_snapshot_mux = portMUX_INITIALIZER_UNLOCKED;
+uint8_t *LCD_front=NULL;
+bool LCD_front_valid=false;
+bool LCD_ready=false;     // false while booting: the encoder and the screen refresh wait for the end of setup()
 
 /*
 ** WebSocket push interval and command queue
@@ -386,8 +403,7 @@ volatile WS_COMMAND ws_pending_cmd = WS_CMD_NONE;
 ** Function defs
 **
 */
-void load_msg(char msg[MAX_CHARS_PL]);
-boolean return_LCD_string(char* msg,char* rest, int mod, uint16_t screen_w=SCREEN_W);
+void load_msg(const char *msg);
 void LCD_Display_program_summary(int dir=0,byte load_prg=0);
 void LCD_Display_quick_program(int dir=0,byte pos=0);
 
