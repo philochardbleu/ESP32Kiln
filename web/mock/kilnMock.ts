@@ -428,8 +428,8 @@ function lcdRect(px: Uint8Array, x: number, y: number, w: number, h: number, fil
   }
 }
 
-// Rough stand-in for the firmware's main view, as an ASCII PBM (P1) like the real endpoint
-function renderLcdPbm(s: ReturnType<MockKiln["stateMessage"]>): string {
+// Rough stand-in for the firmware's main view, as a 16 bit BMP like the real endpoint (which sends 480x320)
+function renderLcdBmp(s: ReturnType<MockKiln["stateMessage"]>): Buffer {
   const px = new Uint8Array(LCD_W * LCD_H);
   lcdRect(px, 0, 0, LCD_W, LCD_H, false);
   lcdText(px, 3, 3, "ESP32KILN MOCK");
@@ -443,10 +443,22 @@ function renderLcdPbm(s: ReturnType<MockKiln["stateMessage"]>): string {
   lcdText(px, 108, 46, `${Math.round(s.heat_pct)}%`);
   lcdText(px, 3, 55, s.curr_time.slice(11) || "--:--:--");
 
-  let out = `P1\n${LCD_W} ${LCD_H}\n`;
-  for (let y = 0; y < LCD_H; y++) {
-    out += Array.from(px.subarray(y * LCD_W, (y + 1) * LCD_W)).join("") + "\n";
-  }
+  const head = 66;
+  const out = Buffer.alloc(head + LCD_W * LCD_H * 2);
+  out.write("BM");
+  out.writeUInt32LE(out.length, 2);
+  out.writeUInt32LE(head, 10);
+  out.writeUInt32LE(40, 14);
+  out.writeInt32LE(LCD_W, 18);
+  out.writeInt32LE(-LCD_H, 22); // top line first
+  out.writeUInt16LE(1, 26);
+  out.writeUInt16LE(16, 28);
+  out.writeUInt32LE(3, 30); // BI_BITFIELDS, RGB565
+  out.writeUInt32LE(LCD_W * LCD_H * 2, 34);
+  out.writeUInt32LE(0xf800, 54);
+  out.writeUInt32LE(0x07e0, 58);
+  out.writeUInt32LE(0x001f, 62);
+  px.forEach((on, i) => out.writeUInt16LE(on ? 0xfcc7 : 0x1083, head + i * 2));
   return out;
 }
 
@@ -656,9 +668,9 @@ export function kilnMock(): Plugin {
 
           if (url === "/api/lcd-screenshot" && method === "GET") {
             res.statusCode = 200;
-            res.setHeader("Content-Type", "image/x-portable-bitmap");
+            res.setHeader("Content-Type", "image/bmp");
             res.setHeader("Cache-Control", "no-store");
-            return res.end(renderLcdPbm(kiln.stateMessage()));
+            return res.end(renderLcdBmp(kiln.stateMessage()));
           }
 
           if (url === "/api/flash" && method === "POST") {

@@ -243,7 +243,7 @@ char tmp[30];
         break;
       case PRF_LOG_LIMIT:
         Prefs[PRF_LOG_LIMIT].type=UINT16;
-        Prefs[PRF_LOG_LIMIT].value.uint16=40;
+        Prefs[PRF_LOG_LIMIT].value.uint16=20;
         break;
 
       case PRF_MIN_TEMP:

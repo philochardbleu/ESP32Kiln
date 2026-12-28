@@ -146,11 +146,11 @@ void setup() {
   
   // Connect to WiFi if enabled
   if(Prefs[PRF_WIFI_MODE].value.uint8){ // If we want to have WiFi
-    strcpy(msg,"connecting WiFi..");
+    strcpy(msg,TXT("Connexion WiFi…","Connecting WiFi…"));
     load_msg(msg);
     if(Setup_WiFi()){    // !!! Wifi connection FAILED
       DBG dbgLog(LOG_ERR,"[MAIN] WiFi connection failed\n");
-      strcpy(msg," WiFi con. failed");
+      strcpy(msg,TXT("Échec de connexion WiFi","WiFi connection failed"));
       load_msg(msg);
     }else{
       IPAddress lips;
@@ -158,7 +158,7 @@ void setup() {
       Return_Current_IP(lips); 
       DBG Serial.println(lips); // Print ESP32 Local IP Address
       
-      sprintf(msg," IP: %s",lips.toString().c_str());
+      sprintf(msg,"IP : %s",lips.toString().c_str());
       load_msg(msg);
 
       // Setup OTA
@@ -168,7 +168,7 @@ void setup() {
     // If we don't have Internet - assume there is no time set
     Setup_start_date(); // in ESP32Kiln_net
     Disable_WiFi();
-    strcpy(msg,"   -- Started! --");
+    strcpy(msg,TXT("Démarré, sans WiFi","Started, no WiFi"));
     load_msg(msg);
   }
 
@@ -186,6 +186,10 @@ void setup() {
 
   // Setup MQTT reporting (does nothing until MQTT_Server is set)
   Setup_MQTT();
+
+  // Leave the last start message (IP address) readable, then open the main screen
+  delay(2000);
+  LCD_ready=true;
 }
 
 
