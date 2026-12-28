@@ -19,7 +19,8 @@ This is an **Arduino IDE sketch** — there is no Makefile or CLI build system.
 **Required libraries** (not all in Library Manager — install manually):
 - [ESPAsyncWebServer](https://github.com/me-no-dev/ESPAsyncWebServer) + [AsyncTCP](https://github.com/me-no-dev/AsyncTCP)
 - [PID_v1](https://github.com/br3ttb/Arduino-PID-Library/)
-- [PID_AutoTune_v0](https://github.com/br3ttb/Arduino-PID-AutoTune-Library/)
+- [PID_AutoTune_v0](https://github.com/tom131313/Arduino-PID-AutoTune-Library) — this variant only (5-argument constructor); copy its `PID_AutoTune_v0` folder
+- [MAX6675](https://github.com/adafruit/MAX6675-library)
 - [u8g2](https://github.com/olikraus/u8g2) (LCD driver)
 - [MAX31855](https://github.com/Saur0o0n/MAX31855) — must use this custom fork (implements dual HSPI for ESP32)
 - [Syslog](https://github.com/arcao/Syslog)

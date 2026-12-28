@@ -29,8 +29,8 @@ void CalibrateInit()
     aTune.SetNoiseBand(tuner_noise_band);   // noise band +-1*C
     aTune.SetOutputStep(tuner_output_step); // half of PID window range
     aTune.SetControlType(tuner_id);
-    aTune.SetLookbackSec(30);              // 30 seconds lookback for oscillation detection
-    aTune.SetSampleTime(measureInterval);
+    aTune.SetSampleTime(measureInterval);  // must come first: the lookback is stored as a number of samples
+    aTune.SetLookbackTime(30000);          // 30 seconds (in ms) lookback for oscillation detection
     windowStartTime = millis();
     aTune.Runtime(); // initialize autotuner here, as later we give it actual readings
 
