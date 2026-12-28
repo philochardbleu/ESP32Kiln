@@ -2,18 +2,12 @@
 ** Function for relays (SSR, EMR) and temperature sensors
 **
 */
-#include <MAX31855.h>
-#include "max6675.h"
+#include <SPI.h>
 
-// Initialize SPI and MAX31855
 SPIClass *ESP32_SPI = new SPIClass(HSPI);
 
-// MAX31855 ThermocoupleA(MAXCS1);
-
-int thermoDO = 12;
-int thermoCLK = 14;
-
-MAX6675 ThermocoupleA(thermoCLK, MAXCS1, thermoDO);
+TC_SENSOR SensorA = {MAXCS1, 0xFF, 0xFF, false, 0};
+boolean TempA_seeded=false;   // kiln_temp comes from real readouts
 
 // If we have defines power meter pins
 #ifdef ENERGY_MON_PIN
@@ -28,11 +22,10 @@ double Energy_Usage=0;            // total energy used (Watt/time)
 
 // If you have second thermoucouple
 #ifdef MAXCS2
-// MAX31855 ThermocoupleB(MAXCS2);
-MAX6675  ThermocoupleB(thermoCLK, MAXCS2, thermoDO);
+TC_SENSOR SensorB = {MAXCS2, MAXCS2_MODULE, TC_TYPE_K, false, 0};
 #endif
 
-boolean SSR_On; // just to narrow down state changes.. I don't know if this is needed/faster
+volatile boolean SSR_On; // just to narrow down state changes.. I don't know if this is needed/faster
 
 // Simple functions to enable/disable SSR - for clarity, everything is separate
 //
@@ -64,166 +57,161 @@ void Disable_EMR(){
   digitalWrite(EMR_RELAY_PIN, LOW);
 }
 
-void print_bits(uint32_t raw){
-    for (int i = 31; i >= 0; i--)
-    {
-        bool b = bitRead(raw, i);
-        Serial.print(b);
-    }
-
-Serial.println();
-}
-
-// ThermocoupleA temperature readout
+// Turn heater on/off according to pid_out - called every second while program is running
 //
-void Update_TemperatureA()
-{
-  uint32_t raw;
-  double kiln_tmp1 = 0;
+void Control_heater(unsigned long now){
+uint16_t window=Prefs[PRF_PID_WINDOW].value.uint16;
 
-  //kiln_tmp1 = ThermocoupleA.getColdJunctionTemperature(raw);
-  int_temp = (int_temp+kiln_tmp1)/2;
-  
-  kiln_tmp1 = ThermocoupleA.readCelsius();
-  kiln_temp=(kiln_temp*0.9+kiln_tmp1*0.1);    // We try to make bigger hysteresis
-  
-  DBG dbgLog(LOG_DEBUG, "[ADDONS] Temperature sensor A readout: Last temp = %.1f \t Average kiln temp = %.1f\n", kiln_tmp1, kiln_temp); 
+  if(now-windowStartTime>window) windowStartTime+=window;   // time to shift the Relay Window
+  // Never heat without valid temperature - even if we are still below error grace count
+  if(TempA_status==TC_OK && pid_out*PID_WINDOW_DIVIDER>now-windowStartTime) Enable_SSR();
+  else Disable_SSR();
 }
 
 
-/*
-// ThermocoupleA temperature readout
+// Full duplex transfer with one module - data is replaced with what module has sent
+//
+void TC_transfer(TC_SENSOR &s, uint8_t *data, uint8_t len){
+  // MAX31856 needs mode 1, others mode 0. 1MHz is fine for all of them
+  ESP32_SPI->beginTransaction(SPISettings(1000000, MSBFIRST, s.module==TC_MAX31856 ? SPI_MODE1 : SPI_MODE0));
+  digitalWrite(s.cs, LOW);
+  delayMicroseconds(1);
+  ESP32_SPI->transfer(data, len);
+  digitalWrite(s.cs, HIGH);
+  ESP32_SPI->endTransaction();
+}
+
+
+void MAX31856_configure(TC_SENSOR &s){
+uint8_t off[2]={0x80, MAX31856_CR0_OFF};                            // mains filter can be changed only when conversions are off
+uint8_t type[2]={0x81, (uint8_t)MAX31856_CR1(s.type)};
+uint8_t on[2]={0x80, MAX31856_CR0};
+
+  TC_transfer(s, off, 2);
+  TC_transfer(s, type, 2);
+  TC_transfer(s, on, 2);
+  s.ready=true;
+  s.ready_time=millis();
+}
+
+
+// Read temperature from any supported module
+//
+TC_READING TC_read(TC_SENSOR &s){
+uint8_t d[17]={0};
+
+  if(!tc_config_ok(s.module, s.type)) return tc_result(TC_BAD_CONFIG);
+  if(s.module==TC_MAX6675){
+    TC_transfer(s, d, 2);
+    return tc_decode_max6675(((uint16_t)d[0]<<8)|d[1]);
+  }
+  if(s.module==TC_MAX31855){
+    TC_transfer(s, d, 4);
+    return tc_decode_max31855(((uint32_t)d[0]<<24)|((uint32_t)d[1]<<16)|((uint32_t)d[2]<<8)|d[3]);
+  }
+
+  if(!s.ready){
+    MAX31856_configure(s);
+    return tc_result(TC_STARTING);
+  }
+  if(millis()-s.ready_time<500) return tc_result(TC_STARTING);      // first conversion takes about 300ms
+  TC_transfer(s, d, 17);                                            // address 0 and then all 16 registers
+  TC_READING r=tc_decode_max31856(d+1, s.type);
+  if(r.status==TC_NO_RESPONSE) s.ready=false;                       // configure it again next time
+  return r;
+}
+
+
+const char *TC_status_text(TC_STATUS st){
+  switch(st){
+    case TC_OK: return "";
+    case TC_STARTING: return "Thermocouple module is starting";
+    case TC_NO_RESPONSE: return "Thermocouple module not responding (check wiring and Thermocouple module setting)";
+    case TC_OPEN: return "Thermocouple disconnected or broken";
+    case TC_FAULT: return "Thermocouple wire shorted";
+    case TC_RANGE: return "Temperature outside of thermocouple range";
+    case TC_BAD_CONFIG: return "Thermocouple type not supported by this module (MAX31855 and MAX6675 read only type K)";
+  }
+  return "Unknown thermocouple error";
+}
+
+
+// Highest temperature allowed: user limit, or what thermocouple can really measure if it's lower
+//
+uint16_t Max_allowed_temp(){
+uint16_t sensor=tc_max_temp(Prefs[PRF_TC_MODULE].value.uint8, Prefs[PRF_TC_TYPE].value.uint8);
+
+  // While program is running new thermocouple settings are not applied yet
+  if(Program_active()) sensor=tc_max_temp(SensorA.module, SensorA.type);
+  return min(Prefs[PRF_MAX_TEMP].value.uint16, sensor);
+}
+
+
+// Kiln thermocouple readout
 //
 void Update_TemperatureA(){
-uint32_t raw;
-double kiln_tmp1;
+static uint8_t good=0;
+uint8_t module=Prefs[PRF_TC_MODULE].value.uint8, type=Prefs[PRF_TC_TYPE].value.uint8;
 
-  raw = ThermocoupleA.readRawData();
-//Serial.print("A");
-//print_bits(raw);
-
-  if(!raw){ // probably MAX31855 not connected
-    DBG dbgLog(LOG_ERR,"[ADDONS] MAX31855 for ThermocoupleA did not respond\n");
-    ABORT_Program(PR_ERR_MAX31A_NC);
-    return;
+  // Never change thermocouple settings in the middle of the program
+  if(!Program_active() && (module!=SensorA.module || type!=SensorA.type)){
+    SensorA.module=module;
+    SensorA.type=type;
+    SensorA.ready=false;
+    TempA_seeded=false;
   }
-  if(ThermocoupleA.detectThermocouple(raw) != MAX31855_THERMOCOUPLE_OK){
-    switch (ThermocoupleA.detectThermocouple())
-    {
-      case MAX31855_THERMOCOUPLE_SHORT_TO_VCC:
-        DBG dbgLog(LOG_ERR,"[ADDONS] ThermocoupleA short to VCC\n");
-        break;
 
-      case MAX31855_THERMOCOUPLE_SHORT_TO_GND:
-        DBG dbgLog(LOG_ERR,"[ADDONS] ThermocoupleA short to GND\n");
-        break;
+  TC_READING r=TC_read(SensorA);
+  TempA_status=r.status;
 
-      case MAX31855_THERMOCOUPLE_NOT_CONNECTED:
-        DBG dbgLog(LOG_ERR,"[ADDONS] ThermocoupleA not connected\n");
-        break;
-
-      default:
-        DBG dbgLog(LOG_ERR,"[ADDONS] ThermocoupleA unknown error, check spi cable\n");
-        break;
+  if(r.status!=TC_OK){
+    if(!Program_active()){
+      TempA_seeded=false;
+      return;
     }
     if(TempA_errors<Prefs[PRF_ERROR_GRACE_COUNT].value.uint8){
       TempA_errors++;
-      DBG dbgLog(LOG_ERR,"[ADDONS] ThermocoupleA had an error but we are still below grace threshold - continue. Error %d of %d\n",TempA_errors,Prefs[PRF_ERROR_GRACE_COUNT].value.uint8);
-    }else{
-      ABORT_Program(PR_ERR_MAX31A_INT_ERR);
+      DBG dbgLog(LOG_ERR,"[ADDONS] Kiln thermocouple: %s - still below grace threshold, continue. Error %d of %d\n",TC_status_text(r.status),TempA_errors,Prefs[PRF_ERROR_GRACE_COUNT].value.uint8);
+      return;
     }
+    DBG dbgLog(LOG_ERR,"[ADDONS] Kiln thermocouple: %s\n",TC_status_text(r.status));
+    ABORT_Program(r.status==TC_NO_RESPONSE || r.status==TC_STARTING ? PR_ERR_MAX31A_NC : PR_ERR_MAX31A_KPROBE);
     return;
   }
 
-  kiln_tmp1 = ThermocoupleA.getColdJunctionTemperature(raw); 
-  int_temp = (int_temp+kiln_tmp1)/2;
-  
-  kiln_tmp1 = ThermocoupleA.getTemperature(raw);
-  kiln_temp=(kiln_temp*0.9+kiln_tmp1*0.1);    // We try to make bigger hysteresis
+  tc_good_reading(TempA_errors, good);  // Lower errors count after proper readouts
+  int_temp=r.cold;
+  if(TempA_seeded) kiln_temp=(kiln_temp*0.9+r.temp*0.1);    // We try to make bigger hysteresis
+  else{
+    kiln_temp=r.temp;   // first good readout - otherwise we would start from invented temperature
+    TempA_seeded=true;
+  }
 
-  if(TempA_errors>0) TempA_errors--;  // Lower errors count after proper readout
-  
-  DBG dbgLog(LOG_DEBUG, "[ADDONS] Temperature sensor A readout: Internal temp = %.1f \t Last temp = %.1f \t Average kiln temp = %.1f\n", int_temp, kiln_tmp1, kiln_temp); 
+  DBG dbgLog(LOG_DEBUG, "[ADDONS] Temperature sensor A readout: Internal temp = %.1f \t Last temp = %.1f \t Average kiln temp = %.1f\n", int_temp, r.temp, kiln_temp);
 }
-
-*/
 
 
 #ifdef MAXCS2
-
-
-
-// ThermocoupleB temperature readout
-//
-void Update_TemperatureB()
-{
-  uint32_t raw;
-  double case_tmp1 = 0;
-
-  //case_tmp1 = ThermocoupleB.getColdJunctionTemperature(raw);
-  int_temp = (int_temp+case_tmp1)/2;
-  
-  case_tmp1 = ThermocoupleB.readCelsius();
-  case_temp=(case_temp*0.8+case_tmp1*0.2);    // We try to make bigger hysteresis
-  
-  DBG dbgLog(LOG_DEBUG,"[ADDONS] Temperature sensor B readout: Last temp = %.1f \t Average case temp = %.1f\n", case_tmp1, case_temp); 
-}
-
-
-/*
-// ThermocoupleB temperature readout
+// Housing thermocouple readout
 //
 void Update_TemperatureB(){
-uint32_t raw;
-double case_tmp1;
+static uint8_t good=0;
+static boolean seeded=false;
+TC_READING r=TC_read(SensorB);
 
-  raw = ThermocoupleB.readRawData();
-//Serial.print("B");
-//print_bits(raw);
-  if(!raw){ // probably MAX31855 not connected
-    DBG dbgLog(LOG_ERR,"[ADDONS] MAX31855 for ThermocoupleB did not respond\n");
-    ABORT_Program(PR_ERR_MAX31B_NC);
-    return;
-  }
-  if(ThermocoupleB.detectThermocouple(raw) != MAX31855_THERMOCOUPLE_OK){
-    switch (ThermocoupleB.detectThermocouple())
-    {
-      case MAX31855_THERMOCOUPLE_SHORT_TO_VCC:
-        DBG dbgLog(LOG_ERR,"[ADDONS] ThermocoupleB short to VCC\n");
-        break;
-
-      case MAX31855_THERMOCOUPLE_SHORT_TO_GND:
-        DBG dbgLog(LOG_ERR,"[ADDONS] ThermocoupleB short to GND\n");
-        break;
-
-      case MAX31855_THERMOCOUPLE_NOT_CONNECTED:
-        DBG dbgLog(LOG_ERR,"[ADDONS] ThermocoupleB not connected\n");
-        break;
-
-      default:
-        DBG dbgLog(LOG_ERR,"[ADDONS] ThermocoupleB unknown error, check spi cable\n");
-        break;
-    }
-    if(TempB_errors<Prefs[PRF_ERROR_GRACE_COUNT].value.uint8){
-      TempB_errors++;
-      DBG dbgLog(LOG_ERR,"[ADDONS] ThermocoupleB had an error but we are still below grace threshold - continue. Error %d of %d\n",TempB_errors,Prefs[PRF_ERROR_GRACE_COUNT].value.uint8);
-    }else{
-      ABORT_Program(PR_ERR_MAX31B_INT_ERR);
-    }
+  if(r.status!=TC_OK){
+    if(TempB_errors<Prefs[PRF_ERROR_GRACE_COUNT].value.uint8) TempB_errors++;
+    else ABORT_Program(r.status==TC_NO_RESPONSE || r.status==TC_STARTING ? PR_ERR_MAX31B_NC : PR_ERR_MAX31B_KPROBE);
+    DBG dbgLog(LOG_ERR,"[ADDONS] Housing thermocouple: %s. Error %d of %d\n",TC_status_text(r.status),TempB_errors,Prefs[PRF_ERROR_GRACE_COUNT].value.uint8);
     return;
   }
 
-  case_tmp1 = ThermocoupleB.getColdJunctionTemperature(raw); 
-  int_temp = (int_temp+case_tmp1)/2;
-  
-  case_tmp1 = ThermocoupleB.getTemperature(raw);
-  case_temp=(case_temp*0.8+case_tmp1*0.2);    // We try to make bigger hysteresis
-  
-  if(TempB_errors>0) TempB_errors--;  // Lower errors count after proper readout
+  tc_good_reading(TempB_errors, good);  // Lower errors count after proper readouts
+  case_temp=seeded ? (case_temp*0.8+r.temp*0.2) : r.temp;    // We try to make bigger hysteresis
+  seeded=true;
 
-  DBG dbgLog(LOG_DEBUG,"[ADDONS] Temperature sensor B readout: Internal temp = %.1f \t Last temp = %.1f \t Average case temp = %.1f\n", int_temp, case_tmp1, case_temp); 
+  DBG dbgLog(LOG_DEBUG,"[ADDONS] Temperature sensor B readout: Last temp = %.1f \t Average case temp = %.1f\n", r.temp, case_temp);
 }
-*/
 #endif
 
 
@@ -285,20 +273,32 @@ void START_Alarm(){
 }
 
 
-void Setup_Addons(){
-  pinMode(EMR_RELAY_PIN, OUTPUT);
+// Set all relays off - has to be the first thing done on start
+//
+void Setup_Relays(){
+  digitalWrite(SSR1_RELAY_PIN, LOW);
   pinMode(SSR1_RELAY_PIN, OUTPUT);
 #ifdef SSR2_RELAY_PIN
-    pinMode(SSR2_RELAY_PIN, OUTPUT);
+  digitalWrite(SSR2_RELAY_PIN, LOW);
+  pinMode(SSR2_RELAY_PIN, OUTPUT);
 #endif
-
+  digitalWrite(EMR_RELAY_PIN, LOW);
+  pinMode(EMR_RELAY_PIN, OUTPUT);
+  digitalWrite(ALARM_PIN, LOW);
   pinMode(ALARM_PIN, OUTPUT);
-
   SSR_On=false;
- /// ThermocoupleA.begin(ESP32_SPI);
+}
+
+
+void Setup_Addons(){
+  digitalWrite(MAXCS1, HIGH);
+  pinMode(MAXCS1, OUTPUT);
 #ifdef MAXCS2
- /// ThermocoupleB.begin(ESP32_SPI);
+  digitalWrite(MAXCS2, HIGH);
+  pinMode(MAXCS2, OUTPUT);
 #endif
+  ESP32_SPI->begin(TC_CLK, TC_MISO, TC_MOSI, -1);
+  gpio_pulldown_en((gpio_num_t)TC_MISO);    // missing module reads as zeros, and not as noise
 #ifdef ENERGY_MON_PIN
   emon1.current(ENERGY_MON_PIN, ENERGY_MON_AMPS);
   xTaskCreatePinnedToCore(

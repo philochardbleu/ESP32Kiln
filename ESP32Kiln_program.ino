@@ -10,6 +10,11 @@
 hw_timer_t *timer = NULL;
 volatile SemaphoreHandle_t timerSemaphore;
 portMUX_TYPE timerMux = portMUX_INITIALIZER_UNLOCKED;
+HEAT_GUARD Heat_guard;                 // watches if temperature follows the heater
+
+// Program task should be back every second - if it hangs, timer interrupt turns the heater off
+#define PROGRAM_LOOP_TIMEOUT 20        // seconds
+volatile uint8_t Program_loop_missed=0;
 
 
 /*
@@ -26,6 +31,14 @@ void IRAM_ATTR onTimer(){
   // Give a semaphore that we can check in the loop
   xSemaphoreGiveFromISR(timerSemaphore, NULL);
   // It is safe to use digitalRead/Write here if you want to toggle an output
+  if(Program_loop_missed<PROGRAM_LOOP_TIMEOUT) Program_loop_missed++;
+  else{
+    digitalWrite(SSR1_RELAY_PIN, LOW);
+#ifdef SSR2_RELAY_PIN
+    digitalWrite(SSR2_RELAY_PIN, LOW);
+#endif
+    SSR_On=false;
+  }
 }
 
 
@@ -55,7 +68,7 @@ int multi=1;
       multi*=10;
     }
   }
-  if(prg[0]>Prefs[PRF_MAX_TEMP].value.uint16) return 4;   // check if we do not exceed max temperature
+  if(prg[0]>Max_allowed_temp()) return 4;   // check if we do not exceed max temperature or thermocouple range
   Program[Program_size].temp=prg[0];
   Program[Program_size].togo=prg[1];
   Program[Program_size].dwell=prg[2];
@@ -224,7 +237,8 @@ void Initialize_program_to_run(){
 // Copy selected/loaded program to RUN program memory
 //
 void Load_program_to_run(){
-  
+
+  if(Program_active()) return;  // never replace a program that is being fired
   Initialize_program_to_run();
   Program_run=(PROGRAM *)MALLOC(sizeof(PROGRAM)*Program_size);
   for(uint8_t a=0;a<Program_size;a++) Program_run[a]=Program[a];
@@ -234,6 +248,7 @@ void Load_program_to_run(){
   Program_run_name=(char *)MALLOC((Program_name.length()+1)*sizeof(char));
   strcpy(Program_run_name,Program_name.c_str());
   Program_run_size=Program_size;
+  Program_error=0;
   Program_run_state=PR_READY;
 }
 
@@ -242,6 +257,35 @@ void Load_program_to_run(){
 ** Helping functions
 **
 */
+
+// Are we (possibly) heating?
+//
+boolean Program_active(){
+  return Program_run_state==PR_RUNNING || Program_run_state==PR_PAUSED || Program_run_state==PR_THRESHOLD || Program_run_state==PR_CALIBRATE;
+}
+
+
+// Description of the last program error or of current thermocouple problem - empty if everything is fine
+//
+const char *Program_error_text(){
+  switch(Program_error){
+    case PR_ERR_TOO_HOT: return "Maximum temperature exceeded";
+    case PR_ERR_TOO_COLD: return "Temperature below minimum";
+    case PR_ERR_TOO_HOT_HOUSING: return "Housing too hot";
+    case PR_ERR_MAX31A_NC: return "Kiln thermocouple module stopped responding";
+    case PR_ERR_MAX31A_INT_ERR:
+    case PR_ERR_MAX31A_KPROBE: return "Kiln thermocouple failed";
+    case PR_ERR_MAX31B_NC: return "Housing thermocouple module stopped responding";
+    case PR_ERR_MAX31B_INT_ERR:
+    case PR_ERR_MAX31B_KPROBE: return "Housing thermocouple failed";
+    case PR_ERR_USER_ABORT: return "Aborted by user";
+    case PR_ERR_NO_RISE: return "Heating, but temperature does not rise";
+    case PR_ERR_HEATER_STUCK: return "Heater is off, but temperature keeps rising - SSR stuck? Cut the power!";
+    case PR_ERR_PROGRAM_TOO_HOT: return "Not started: program is hotter than the maximum temperature or the thermocouple range";
+    case PR_ERR_NO_SENSOR: if(TempA_status==TC_OK) return "Not started: thermocouple was not ready"; break;
+  }
+  return TC_status_text(TempA_status);
+}
 
 // Find selected program
 //
@@ -314,7 +358,8 @@ void ABORT_Program(uint8_t error){
   if(Program_run_state==PR_CALIBRATE){
     Program_error=error;
     CalibrateAbort();
-  }else if(Program_run_state==PR_RUNNING || Program_run_state==PR_PAUSED){
+    START_Alarm();
+  }else if(Program_active()){
     Program_error=error;
     DBG dbgLog(LOG_INFO,"[PRG] Aborting program with error: %d\n",Program_error);
     END_Program();
@@ -413,12 +458,12 @@ static boolean is_it_dwell=false;
         DBG dbgLog(LOG_DEBUG,"[PRG] Next step:%d Start step:%d Togo:%d Run_step:%d/%d Set_temp:%.3f\n",next_step_end,step_start,Program_run[Program_run_step].togo,Program_run_step,Program_run_size,set_temp);
         
         if(Program_run_step>0){ // is this a next step?
-          temp_incr=(float)(Program_run[Program_run_step].temp-Program_run[Program_run_step-1].temp)/(Program_run[Program_run_step].togo*60);
+          temp_incr=Program_run[Program_run_step].togo ? (float)(Program_run[Program_run_step].temp-Program_run[Program_run_step-1].temp)/(Program_run[Program_run_step].togo*60) : 0; // no ramp time - dwell part will set the temperature
           DBG dbgLog(LOG_DEBUG,"[PRG] temp_inc:%f Step_temp:%d Step-1_temp:%d\n",temp_incr,Program_run[Program_run_step].temp,Program_run[Program_run_step-1].temp);
         }else{      // or this is teh first one?
           DBG dbgLog(LOG_DEBUG,"[DBG] First step.\n");
           set_temp=kiln_temp;
-          temp_incr=(float)(Program_run[Program_run_step].temp-kiln_temp)/(Program_run[Program_run_step].togo*60);
+          temp_incr=Program_run[Program_run_step].togo ? (float)(Program_run[Program_run_step].temp-kiln_temp)/(Program_run[Program_run_step].togo*60) : 0;
         }
         Program_recalculate_ETA(false);   // recalculate ETA for normal step
       }else{
@@ -443,7 +488,20 @@ static boolean is_it_dwell=false;
 //
 void START_Program(){
 
-  if(Program_run_state==PR_NONE || Program_run_state==PR_PAUSED) return; // check if program is ready (we can start also from ended,failed etc,) and not paused
+  if(Program_run_state==PR_NONE || Program_active() || !Program_run_size) return; // check if program is ready (we can start also from ended,failed etc,) and not already running
+
+  if(TempA_status!=TC_OK){
+    DBG dbgLog(LOG_ERR,"[PRG] Not starting - %s\n",TC_status_text(TempA_status));
+    Program_error=PR_ERR_NO_SENSOR;
+    return;
+  }
+  // Limits could have changed since program was loaded
+  for(uint8_t a=0;a<Program_run_size;a++)
+    if(Program_run[a].temp>Max_allowed_temp()){
+      DBG dbgLog(LOG_ERR,"[PRG] Not starting - step %d is over %dC\n",a+1,Max_allowed_temp());
+      Program_error=PR_ERR_PROGRAM_TOO_HOT;
+      return;
+    }
   
   DBG dbgLog(LOG_INFO,"[PRG] Starting new program!");
   Program_run_state=PR_RUNNING;
@@ -451,6 +509,7 @@ void START_Program(){
   Energy_Usage=0;
   Program_error=0;
   TempA_errors=TempB_errors=0;  // Reset temperature errors
+  pid_out=0;
   
   Enable_EMR();
 
@@ -478,13 +537,28 @@ void SAFETY_Check(){
   if(kiln_temp<Prefs[PRF_MIN_TEMP].value.uint8){
     DBG dbgLog(LOG_ERR,"[PRG] Safety check failed - MIN temperature < %d\n",Prefs[PRF_MIN_TEMP].value.uint8);
     ABORT_Program(PR_ERR_TOO_COLD);
-  }else if(kiln_temp>Prefs[PRF_MAX_TEMP].value.uint16){
-    DBG dbgLog(LOG_ERR,"[PRG] Safety check failed - MAX temperature > %d\n",Prefs[PRF_MAX_TEMP].value.uint16);
+  }else if(kiln_temp>Max_allowed_temp()){
+    DBG dbgLog(LOG_ERR,"[PRG] Safety check failed - MAX temperature > %d\n",Max_allowed_temp());
     ABORT_Program(PR_ERR_TOO_HOT);  
   }
   if(case_temp>Prefs[PRF_MAX_HOUSING_TEMP].value.uint16){
     DBG dbgLog(LOG_ERR,"[PRG] Safety check failed - MAX housing temperature > %d\n",Prefs[PRF_MAX_HOUSING_TEMP].value.uint16);
     ABORT_Program(PR_ERR_TOO_HOT_HOUSING);
+  }
+
+  if(!Program_active()) return;
+  boolean ramp_up=(Program_run_state==PR_CALIBRATE) || (Program_run_state!=PR_PAUSED && temp_incr>0);
+  switch(Heat_guard.update(millis(),kiln_temp,set_temp,ramp_up,pid_out>0,Prefs[PRF_THERMAL_RUN].value.uint16)){
+    case HEAT_NO_RISE:
+      DBG dbgLog(LOG_ERR,"[PRG] Safety check failed - no temperature rise in %d minutes\n",Prefs[PRF_THERMAL_RUN].value.uint16);
+      ABORT_Program(PR_ERR_NO_RISE);
+      break;
+    case HEAT_STUCK:
+      DBG dbgLog(LOG_ERR,"[PRG] Safety check failed - temperature is rising with heater off\n");
+      ABORT_Program(PR_ERR_HEATER_STUCK);
+      break;
+    default:
+      break;
   }
 }
 
@@ -507,6 +581,8 @@ void Program_Loop(void *parameter)
     //
     if (xSemaphoreTake(timerSemaphore, 0) == pdTRUE)
     {
+
+      Program_loop_missed = 0;
 
       // Update temperature readout
       Update_TemperatureA();
@@ -554,11 +630,7 @@ void Program_Loop(void *parameter)
           // Do all the program recalc
           Program_calculate_steps();
 
-          if (cnt1 == 6)
-          {
-            SAFETY_Check();
-          }
-          else if (cnt1 == 9)
+          if (cnt1 == 9)
           {
             cnt1 = 0;
             if (LCD_Main == MAIN_VIEW2 && (Program_run_state == PR_RUNNING || Program_run_state == PR_PAUSED))
@@ -568,19 +640,26 @@ void Program_Loop(void *parameter)
         }
       }
 
-      // Do the PID stuff
-      if (Program_run_state == PR_RUNNING || Program_run_state == PR_PAUSED || Program_run_state == PR_THRESHOLD || Program_run_state == PR_READY)
-      {
-        KilnPID.Compute();
+      // Every second, also during calibration
+      if (Program_active())
+        SAFETY_Check();
 
-        if (now - windowStartTime > Prefs[PRF_PID_WINDOW].value.uint16)
-        { // time to shift the Relay Window
-          windowStartTime += Prefs[PRF_PID_WINDOW].value.uint16;
-        }
-        if (pid_out * PID_WINDOW_DIVIDER > now - windowStartTime)
-          Enable_SSR();
-        else
-          Disable_SSR();
+      // Do the PID stuff
+      if (!Program_active())
+      { // nothing to run - whatever has happened before, do not heat
+        Heat_guard.reset();
+        KilnPID.SetMode(MANUAL);
+        pid_out = 0;
+        Disable_SSR();
+        Disable_EMR();
+      }
+      else if (Program_run_state != PR_CALIBRATE)
+      {
+        // Program can be started from another task, just when we were turning everything off above
+        if (KilnPID.GetMode() != AUTOMATIC) KilnPID.SetMode(AUTOMATIC);
+        Enable_EMR();
+        KilnPID.Compute();
+        Control_heater(now);
       }
     }
 
