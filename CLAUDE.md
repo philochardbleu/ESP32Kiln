@@ -14,14 +14,15 @@ This is an **Arduino IDE sketch** — there is no Makefile or CLI build system.
 2. **Upload SPIFFS data** (web UI, config, programs): `Tools > ESP32 Sketch Data Upload` (requires [ESP32FS plugin](https://github.com/me-no-dev/arduino-esp32fs-plugin) in `~/Arduino/tools/`).
 3. **Production build:** Set `#define DEBUG false` in [ESP32Kiln.ino](ESP32Kiln.ino) (line ~53) before flashing — otherwise serial debug output is enabled.
 
-**Required ESP32 framework version:** 3.x (PIDKiln v1.5+)
+**Required ESP32 framework version:** 3.3.13 or 4.0.0 (both compile). Tested library versions are listed in the README.
 
 **Required libraries** (not all in Library Manager — install manually):
-- [ESPAsyncWebServer](https://github.com/me-no-dev/ESPAsyncWebServer) + [AsyncTCP](https://github.com/me-no-dev/AsyncTCP)
+- [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer) + [AsyncTCP](https://github.com/ESP32Async/AsyncTCP)
 - [PID_v1](https://github.com/br3ttb/Arduino-PID-Library/)
 - [PID_AutoTune_v0](https://github.com/tom131313/Arduino-PID-AutoTune-Library) — this variant only (5-argument constructor); copy its `PID_AutoTune_v0` folder
 - [LovyanGFX](https://github.com/lovyan03/LovyanGFX) (LCD driver, tested with 1.3.2)
 - [Syslog](https://github.com/arcao/Syslog)
+- [espMqttClient](https://github.com/bertmelis/espMqttClient) (MQTT, Home Assistant)
 - [EmonLib](https://github.com/openenergymonitor/EmonLib) (optional, for power meter)
 
 ## Architecture
@@ -45,6 +46,7 @@ All `.ino` files compile as a **single Arduino sketch**. `ESP32Kiln.h` is the sh
 | [ESP32Kiln_net.ino](ESP32Kiln_net.ino) | WiFi setup, NTP sync, OTA initialization |
 | [ESP32Kiln_prefs.ino](ESP32Kiln_prefs.ino) | INI-format config file read/write from SPIFFS |
 | [ESP32Kiln_logs.ino](ESP32Kiln_logs.ino) | CSV log file creation, rotation, index generation |
+| [ESP32Kiln_mqtt.ino](ESP32Kiln_mqtt.ino) | MQTT reporting, commands and Home Assistant discovery, in its own task |
 | [ESP32Kiln_autopid.ino](ESP32Kiln_autopid.ino) | PID auto-tune via relay oscillation (Ziegler-Nichols) |
 
 ### Runtime concurrency
@@ -52,6 +54,7 @@ All `.ino` files compile as a **single Arduino sketch**. `ESP32Kiln.h` is the sh
 - **Timer ISR** (`onTimer()`, 500ms): samples thermocouples, runs PID, toggles SSR relay
 - **FreeRTOS program task**: state machine waiting on semaphore, executes firing program steps
 - **Async HTTP server**: non-blocking, runs on separate core/task
+- **MQTT task** (core 1): all broker traffic; exchanges only a snapshot and a pending command with the program task (`mqtt_loop()`)
 - **Encoder ISR**: interrupt-driven, updates LCD state
 
 The watchdog timer is explicitly disabled in `setup()` to prevent false resets from AsyncTCP.

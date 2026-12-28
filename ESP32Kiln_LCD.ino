@@ -13,7 +13,7 @@ class LGFX_Kiln : public lgfx::LGFX_Device {
 public:
   LGFX_Kiln(){
     auto b=bus.config();
-    b.spi_host=VSPI_HOST;
+    b.spi_host=SPI3_HOST;
     b.freq_write=LCD_SPI_HZ;
     b.pin_sclk=LCD_SCK;
     b.pin_mosi=LCD_MOSI;

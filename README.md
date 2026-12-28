@@ -11,6 +11,7 @@ ESP32Kiln is PID temperature controller, for any task involving high temperature
 - Safety features build in (temperature run out protection, probe failure, SSR failure, kiln insulation failure)
 - Online PIDKiln firmware upgrade with web interface
 - Syslog type, over the network (UDP) logging to remote server
+- MQTT reporting with automatic discovery in Home Assistant
 - ...simply cool and cheap (comparing to commercially available products) all in one solution
 
 ### Sample LCD screens
@@ -165,13 +166,17 @@ ESP   | Relay/Buzzer
 GND   | GND
 26    | +3,3V
 
-**Minimal configuration of PIDKiln**
+**Wiring diagrams (in French)**
 
-![PIDkiln minimal wiring](Documentation/PIDKiln_Wiring-min.png)
+Low voltage side: ESP32 WROVER, MAX31856, ST7796S LCD, encoder, SSR and small relay.
 
-**Standard configuration of PIDKiln**
+![Low voltage wiring](Documentation/schemas/ESP32Kiln_schema_1_basse_tension.png)
 
-![PIDkiln wiring](Documentation/PIDKiln_Wiring.png)
+Mains side, for a single-phase 16 A NABER kiln from 1980 whose main relay is powered by the small relay. **Mains voltage can kill**: this is a principle, the inside of the kiln was not surveyed. Dashed orange parts are assumptions, to be checked on the kiln before wiring; purple parts are recommended additions.
+
+![Mains side principle](Documentation/schemas/ESP32Kiln_schema_2_secteur.png)
+
+GPIO 34 and 35 have no internal pull-up: the encoder module needs its own (10k to 3,3V). Both diagrams also exist as SVG in [Documentation/schemas](Documentation/schemas). The older drawings, for the ST7920 LCD, are still in [Documentation](Documentation/PIDKiln_Wiring.png): do not use them with this LCD.
 
 ## Power consideration
 
@@ -184,15 +189,40 @@ This is short version - for detailed one, please see [Wiki documentation](https:
 
 - Assembly hardware, as specified above.
 - Clone git into the Arduino user programs directory (on Linux "/home/username/Arduino/").
-- You have to already have installed ESP32 framework (PIDKiln <v1.2 requires ESP32 <2.0.x, PIDKiln v1.2+ requires ESP32 2.0.x and PIDKiln v1.5+ ESP32 3.x) - if don't, do it now (https://github.com/espressif/arduino-esp32/blob/master/docs/arduino-ide/boards_manager.md).
-- Don't forget about ESP32FS plugin (drop it to "/home/username/Arduino/tools")
-- Install required additional libraries (not all can be installed from Arduino IDE Library Manager): [ESPAsyncWebServer](https://github.com/me-no-dev/ESPAsyncWebServer), [AsyncTCP](https://github.com/me-no-dev/AsyncTCP), [PID Library](https://github.com/br3ttb/Arduino-PID-Library/), [LovyanGFX](https://github.com/lovyan03/LovyanGFX) (tested with 1.3.2) and perhaps [emon](https://github.com/openenergymonitor/EmonLib) if you plan to use power meter. Since PIDKiln 1.1 you also need [Syslog](https://github.com/arcao/Syslog) library. The current code also needs [this PID AutoTune variant](https://github.com/tom131313/Arduino-PID-AutoTune-Library) (copy its `PID_AutoTune_v0` folder into your Arduino `libraries` folder; the br3ttb and t0mpr1c3 versions do not compile here).
-- Install also (this has changed in PIDKiln v1.1) [my clone of MAX31855](https://github.com/Saur0o0n/MAX31855) - this implements second HW SPI for ESP32.
+- Install the ESP32 board package "esp32 by Espressif Systems", version **3.3.13** (recommended) or 4.0.0, from the Boards Manager ([how to](https://docs.espressif.com/projects/arduino-esp32/en/latest/installing.html)).
+- Install the libraries below. This exact set compiles with both board packages (checked on 2026-12-28 for "ESP32 Wrover Module"; not run on a board).
+
+Library | Version | Remark
+--------|---------|-------
+[ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer/releases/tag/v3.12.1) | 3.12.1 | from ESP32Async; the me-no-dev one is older
+[AsyncTCP](https://github.com/ESP32Async/AsyncTCP/releases/tag/v3.6.1) | 3.6.1 | from ESP32Async
+[LovyanGFX](https://github.com/lovyan03/LovyanGFX/releases/tag/1.3.2) | 1.3.2 | LCD
+[espMqttClient](https://github.com/bertmelis/espMqttClient/releases/tag/v1.7.3) | 1.7.3 | MQTT
+[PID](https://github.com/br3ttb/Arduino-PID-Library/releases/tag/v1.2.0) | 1.2.0 | by Brett Beauregard
+[Syslog](https://github.com/arcao/Syslog/releases/tag/v2.0.1) | 2.0.1 | by Martin Sloup
+[PID AutoTune](https://github.com/tom131313/Arduino-PID-AutoTune-Library) | no version | copy only its `PID_AutoTune_v0` folder into the Arduino `libraries` folder; the br3ttb and t0mpr1c3 variants do not compile here
+[EmonLib](https://github.com/openenergymonitor/EmonLib) | | only with a power meter
+
+- Install the tool that uploads the `data` folder: [arduino-spiffs-upload](https://github.com/espx-cz/arduino-spiffs-upload) for Arduino IDE 2, or the [ESP32FS plugin](https://github.com/me-no-dev/arduino-esp32fs-plugin) for Arduino IDE 1.8 (drop it to "/home/username/Arduino/tools").
 - For production use, disable serial debug in PIDKiln.ino - set it on false (''#define DEBUG false'')
 - Select the board "ESP32 Wrover Module" and the partition scheme "Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)". The partitions.csv file of this project replaces that scheme: it gives two application slots of 1.6 MB (updates over the network keep working) and 832 KB of SPIFFS, on 4 MB of flash. The menu choice is only needed because the default one refuses programs over 1.2 MB. The program must stay under 1 638 400 bytes.
 - Compile and upload, over USB the first time: a network update can't change the partition table. Changing it erases the stored programs, logs and preferences, so save them before if you are upgrading.
 - Open data/etc/pidkiln.conf and edit your WiFi credentials (if you want to use) and, if you want, some additional parameters.
-- Upload sketch data (from data directory) to ESP32 SPIFFS with help of ESP32FS plugin (in Arduino IDE go to Menu->Tools->ESP32 Sketch Data Upload).
+- Upload sketch data (from data directory) to ESP32 SPIFFS: in Arduino IDE 2 press Ctrl+Shift+P, then "Upload SPIFFS to Pico/ESP8266/ESP32"; in Arduino IDE 1.8 use Tools->ESP32 Sketch Data Upload.
+
+## MQTT and Home Assistant
+
+Fill in the "MQTT / Home Assistant" part of the Preferences page: broker address, username and password. The kiln appears by itself in Home Assistant, as a device named "Four".
+
+Topic (with the default `MQTT_Topic`) | Content
+--------|---------
+`esp32kiln/state` | JSON with all the kiln data, every `MQTT_Interval` seconds and at every change of state
+`esp32kiln/status` | `online` or `offline`
+`esp32kiln/command` | `START`, `RESUME`, `PAUSE`, `STOP` or `ABORT`
+
+`MQTT_Control` decides which commands are accepted: 0 - none, 1 - only `PAUSE`, `STOP` and `ABORT` (default), 2 - all of them. `START` works only when a program is loaded and ready. Commands stored by the broker (retained) are always ignored, so a reconnection can not start a firing.
+
+MQTT is not a safety device: the connection is not encrypted, and a command can get lost. Do not rely on it to stop the kiln in an emergency.
 
 ## Documentation
 
@@ -204,8 +234,6 @@ This is short version - for detailed one, please see [Wiki documentation](https:
 Almost all, what I had in mind is done.. so not much to write here :)
 Perhaps...
 - RTC clock for better timing and no Internet installations
-- MQTT reporting
-- HomeAssistant integration
 
 
 
