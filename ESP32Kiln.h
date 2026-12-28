@@ -12,6 +12,7 @@
 #define ENCODER0_BUTTON  32
 #define ENCODER_BUTTON_DELAY 150  // 150ms between button press readout
 #define ENCODER_ROTATE_DELAY 120  // 120ms between rotate readout
+const uint16_t Settings_Press=5000; // holding the button that long opens the settings screen
 const uint16_t Long_Press=400; // long press button takes about 0,9 second
 
 const int MAX_Prog_File_Size=10240;  // maximum file size (bytes) that can be uploaded as program, this limit is also defined in JS script (js/program.js)
@@ -76,7 +77,8 @@ typedef enum {
   SCR_PREFERENCES,    // show current preferences
   SCR_OTHER,          // some other screens like about that are stateless
   SCR_PID,            // PID tuning screen
-  SCR_RESTART         // restart confirmation
+  SCR_RESTART,        // restart confirmation
+  SCR_SETTINGS        // thermocouple settings, opened by holding the button for 5 seconds
 } LCD_State_enum;
 
 typedef enum { // different main screens
@@ -125,7 +127,7 @@ const char *Prog_Menu_Names[] = {TXT("Retour","Exit"),TXT("Détail","Show"),TXT(
 const uint8_t Prog_Menu_Size=4;
 
 /*
-** ST7796S LCD, 3.5" 320x480, 4-wire SPI (VSPI), used in landscape
+** ST7796S LCD, 3.5" 320x480, 4-wire SPI (VSPI), used vertically
 **
 ** Never connect SDA-O (the LCD's data output): the usual VSPI MISO pin is GPIO19, which drives the SSR here.
 */
@@ -135,12 +137,12 @@ const uint8_t Prog_Menu_Size=4;
 #define LCD_DC     25
 #define LCD_RESET   4
 #define LCD_SPI_HZ 26666666   // lower it (e.g. 10000000) if the picture is corrupted with long wires
-#define LCD_ROTATION 1        // landscape; 3 = upside down
+#define LCD_ROTATION 0        // vertical; 2 = upside down
 #define LCD_INVERT true       // IPS panels need it; set false if the colours look like a photo negative
 #define LCD_RGB_ORDER false   // set true if red and blue are swapped
 
-#define SCREEN_W 480   // LCD screen width and height
-#define SCREEN_H 320
+#define SCREEN_W 320   // LCD screen width and height
+#define SCREEN_H 480
 #define MAX_CHARS_PL 64  // buffer size for short messages
 
 /*

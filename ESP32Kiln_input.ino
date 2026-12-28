@@ -51,6 +51,7 @@ void button_Short_Press(){
   else if(LCD_State==SCR_QUICK_PROGRAM) LCD_Display_quick_program(0,2);
   else if(LCD_State==SCR_PID) LCD_Display_pid(0,1);
   else if(LCD_State==SCR_RESTART) LCD_Display_restart(0,1);
+  else if(LCD_State==SCR_SETTINGS) LCD_Display_settings(0,1);
   else LCD_display_menu();  // if pressed something else - go back to menu
 }
 
@@ -114,6 +115,7 @@ void Rotate(){
   else if(LCD_State==SCR_QUICK_PROGRAM) LCD_Display_quick_program(encoderValue,1);
   else if(LCD_State==SCR_PID) LCD_Display_pid(encoderValue,0);
   else if(LCD_State==SCR_RESTART) LCD_Display_restart(encoderValue,0);
+  else if(LCD_State==SCR_SETTINGS) LCD_Display_settings(encoderValue,0);
 }
 
 
@@ -145,7 +147,13 @@ unsigned long last_refresh=0;
           button_Long_Press();
         }
         encoderButton=0;
-      }
+      }else if(millis()-encoderButton>=Settings_Press){  // still held - open the settings without waiting for the release
+        LCD_Display_settings();
+        while(digitalRead(ENCODER0_BUTTON)==LOW) vTaskDelay(20 / portTICK_PERIOD_MS);
+        vTaskDelay( ENCODER_BUTTON_DELAY / portTICK_PERIOD_MS );  // contacts bounce when released
+        encoderButton=0;
+        encoderValue=0;
+      }else if(millis()-encoderButton>=1000) LCD_hold_progress((millis()-encoderButton)*100/Settings_Press);
     }else if(encoderValue!=0){
       vTaskDelay(ENCODER_ROTATE_DELAY / portTICK_PERIOD_MS);
       Rotate(); // encoderValue is global..
