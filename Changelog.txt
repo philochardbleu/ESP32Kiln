@@ -1,9 +1,8 @@
-1.8
-Introducing MQTT (with discovery) for all variables.The published mames are unchanged : PIDKiln instead of ESP32Kiln. Don't forget to fill the server data in ESP32Kiln_MQTT.ino !
-Better chart display on mobile phone
+2.0 (2026.05.15)
+- modernized UI using current stacks
 
-1.7.1 (2026.02.19)
-SPIFFS to LittleFS to ease upload with Arduino 2.x.x (CTRL+Shift + P and Upload LittleFS ....)).
+1.8 (2026.04.12)
+- revisited PID tuning to use proper values. 
 
 1.7 (2025.07.23)
 - completed auto PID tuning.

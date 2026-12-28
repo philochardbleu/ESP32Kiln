@@ -1,172 +1,124 @@
-#if defined(PID_QUICKPID) || defined(PID_PID_V1)
-#include <sTune.h>
+
+#include <PID_v1.h>
+#include <PID_AutoTune_v0.h> // https://github.com/t0mpr1c3/Arduino-PID-AutoTune-Library
 
 #define DEFAULT_TEMP_RISE_AFTER_OFF 30.0
 #define CONTROL_HYSTERISIS .01
 
+double _CALIBRATE_max_temperature;
 int measureInterval = 500;
 int tuner_id = 5;
 double tuner_noise_band = 1;
-double tuner_output_step = 1;
+double tuner_output_step;
 
 float _calP = .5 / DEFAULT_TEMP_RISE_AFTER_OFF;
-float _calD = 5.0 / DEFAULT_TEMP_RISE_AFTER_OFF;
 float _calI = 4 / DEFAULT_TEMP_RISE_AFTER_OFF;
+float _calD = 5.0 / DEFAULT_TEMP_RISE_AFTER_OFF;
 
-uint32_t settleTimeSec = 10;
-uint32_t testTimeSec = 500;  // runPid interval = testTimeSec / samples
-const uint16_t samples = 500;
-const float inputSpan = 200;
-float outputSpan = Prefs[PRF_PID_WINDOW].value.uint16;
-float outputStart = 0;
-float outputStep = 50;
-float tempLimit = 300;
-uint8_t debounce = 0;
-bool startup = true;
+PID_ATune aTune(&kiln_temp, &pid_out, &set_temp, &now, DIRECT);
 
-float Input, Output, Setpoint = 80, Kp, Ki, Kd;  // sTune
+void CalibrateInit()
+{
+    Program_run_state = PR_CALIBRATE;
+    measureInterval = Prefs[PRF_PID_MEASURE_INTERVAL].value.uint16;
+    tuner_id = Prefs[PRF_PID_ALGORITHM].value.uint8;
+    set_temp = 300;
+    tuner_output_step = Prefs[PRF_PID_WINDOW].value.uint16 / (2.0 * PID_WINDOW_DIVIDER);
+    Enable_EMR();
+    aTune.Cancel();                         // just in case
+    aTune.SetNoiseBand(tuner_noise_band);   // noise band +-1*C
+    aTune.SetOutputStep(tuner_output_step); // half of PID window range
+    aTune.SetControlType(tuner_id);
+    aTune.SetSampleTime(measureInterval);  // must come first: the lookback is stored as a number of samples
+    aTune.SetLookbackTime(30000);          // 30 seconds (in ms) lookback for oscillation detection
+    windowStartTime = millis();
+    aTune.Runtime(); // initialize autotuner here, as later we give it actual readings
 
-sTune tuner = sTune(&Input, &Output, tuner.ZN_PID, tuner.directIP, tuner.printOFF);
-
-#ifdef PID_QUICKPID
-QuickPID *myPid;
-#elif defined(PID_PID_V1)
-double input, output, setpoint = 80, kp, ki, kd;  // PID_v1
-PID *myPid;
+    // Open CSV log directly -- Init_log_file() would crash because
+    // Program_run_name/desc are NULL when no program is loaded
+    if (Prefs[PRF_LOG_WINDOW].value.uint16) {
+        char str[33];
+        struct tm timeinfo;
+        if(CSVFile) CSVFile.close();
+        if(getLocalTime(&timeinfo)) strftime(str, 32, "/logs/%y%m%d_%H%M%S.csv", &timeinfo);
+        else sprintf(str, "/logs/%d.csv", millis());
+        if(CSVFile = SPIFFS.open(str, "w")){
+#ifdef ENERGY_MON_PIN
+            CSVFile.print(String("Date,Temperature,Housing,Energy"));
+#else
+            CSVFile.print(String("Date,Temperature,Housing"));
 #endif
-
-void CalibrateInit() {
-  outputSpan = Prefs[PRF_PID_WINDOW].value.uint16;
-  Program_run_state = PR_CALIBRATE;
-  Output = 0;
-
-#ifdef PID_QUICKPID
-  myPid = new QuickPID(&Input, &Output, &Setpoint, 0, 0, 0,
-                       myPid->pMode::pOnError,
-                       myPid->dMode::dOnError,
-                       myPid->iAwMode::iAwClamp,
-                       myPid->Action::direct);
-#elif defined(PID_PID_V1)
-  myPid = new PID(&input, &output, &setpoint, kp, ki, kd, P_ON_M, DIRECT);
-#endif
-
-
-
-#ifdef EMR_RELAY_PIN
-  Enable_EMR();
-#endif
-
-  tuner.Configure(inputSpan, outputSpan, outputStart, outputStep, testTimeSec, settleTimeSec, samples);
-  tuner.SetEmergencyStop(tempLimit);
-
-  tuner.SetTuningMethod(tuner.ZN_PID);
-
-  myPid->SetOutputLimits(MIN_WINDOW, outputSpan * 0.1);
-#ifdef PID_QUICKPID
-  myPid->SetProportionalMode(myPid->pMode::pOnError);
-  myPid->SetDerivativeMode(myPid->dMode::dOnError);
-  myPid->SetAntiWindupMode(myPid->iAwMode::iAwClamp);
-  myPid->SetMode(myPid->Control::automatic);
-  myPid->SetSampleTimeUs((outputSpan - 1) * 1000);
-#elif defined(PID_PID_V1)
-  myPid->SetSampleTime(outputSpan - 1);
-  myPid->SetMode(AUTOMATIC);
-#endif
-
-  Setpoint = Prefs[PRF_PID_AUTO_SETPOINT].value.vfloat;
+        }
+        Add_log_line();
+    }
 }
 
-void HandleCalibration() {
-  float optimumOutput = tuner.softPwm(SSR1_RELAY_PIN, Input, Output, Setpoint, outputSpan, debounce);
+void HandleCalibration(unsigned long now)
+{
+    static uint16_t cal_log_cnt = 0;
 
-  switch (tuner.Run()) {
-    case tuner.sample:
-      Update_TemperatureA();
-      Input = kiln_temp;
-      break;
+    if (aTune.Runtime())
+    {
+        Disable_EMR();
+        Disable_SSR();
+        _calP = aTune.GetKp();
+        _calI = aTune.GetKi();
+        _calD = aTune.GetKd();
 
-    case tuner.tunings:                     // active just once when sTune is done
-      tuner.GetAutoTunings(&Kp, &Ki, &Kd);  // sketch variables updated by sTune
+        // Sanity check: if Kp is zero or negative, the tuner likely failed
+        if (_calP <= 0.0 || _calI < 0.0 || _calD < 0.0) {
+            DBG dbgLog(LOG_DEBUG, "[PID] Calibration FAILED - invalid results: PID = [%f, %f, %f]", _calP, _calI, _calD);
+            Program_run_state = PR_ABORTED;
+        } else {
+            // Cap Kd for slow thermal processes -- relay tuning produces Kd proportional
+            // to oscillation period, which is huge for kilns. Kd > Kp causes the derivative
+            // term to overpower proportional/integral and stall heating.
+            double maxKd = _calP * 0.5;
+            if (_calD > maxKd) {
+                DBG dbgLog(LOG_DEBUG, "[PID] Capping Kd from %f to %f (0.5 * Kp)", _calD, maxKd);
+                _calD = maxKd;
+            }
+            DBG dbgLog(LOG_DEBUG, "[PID] Calibration data available: PID = [%f, %f, %f]", _calP, _calI, _calD);
+            Prefs[PRF_PID_KP].value.vfloat = _calP;
+            Prefs[PRF_PID_KI].value.vfloat = _calI;
+            Prefs[PRF_PID_KD].value.vfloat = _calD;
+            KilnPID.SetTunings(_calP, _calI, _calD);
+            Save_prefs();
+            Program_run_state = PR_NONE;
+        }
+        cal_log_cnt = 0;
+        Close_log_file();
+        return;
+    }
 
-#ifdef PID_QUICKPID
-      myPid->SetOutputLimits(0, outputSpan * 0.1);
-      myPid->SetSampleTimeUs((outputSpan - 1) * 1000);
-#elif defined(PID_PID_V1)
-      myPid->SetOutputLimits(0, outputSpan * 0.1);
-      myPid->SetSampleTime((outputSpan - 1));
-      setpoint = Setpoint, output = outputStep, kp = Kp, ki = Ki, kd = Kd;
-#endif
+    if (Prefs[PRF_LOG_WINDOW].value.uint16) {
+        cal_log_cnt++;
+        if (cal_log_cnt > Prefs[PRF_LOG_WINDOW].value.uint16) {
+            cal_log_cnt = 1;
+            Add_log_line();
+        }
+    }
 
-      debounce = 0;  // ssr mode
-      Output = outputStep;
-      DBG dbgLog(LOG_INFO, "[AutoPID] Tuning complete Kp: %.2f \t Ki %.2f \t Kd = %.2f\n", Kp, Ki, Kd);
-      Program_run_state = PR_ENDED;
-#ifdef PID_QUICKPID
-      myPid->SetTunings(Kp, Ki, Kd);  // update PID with the new tunings
-      myPid->SetMode(myPid->Control::manual);
-#elif defined(PID_PID_V1)
-      myPid->SetTunings(kp, ki, kd);  // update PID with the new tunings
-      myPid->SetMode(MANUAL);
-#endif
-      SSR_Off();
-
-      Change_prefs_value(PrefsName[PRF_PID_KP], String(Kp));
-      Change_prefs_value(PrefsName[PRF_PID_KI], String(Ki));
-      Change_prefs_value(PrefsName[PRF_PID_KD], String(Kd));
-
-      Save_prefs();
-      free(myPid);
-      break;
-
-    case tuner.runPid:  // active once per sample after tunings
-#ifdef PID_QUICKPID
-      if (startup && Input > Setpoint - 5) {
-        startup = false;
-        Output -= 9;
-        myPid->SetMode(myPid->Control::manual);
-        myPid->SetMode(myPid->Control::automatic);
-      }
-      Update_TemperatureA();
-      Input = kiln_temp;
-#elif defined(PID_PID_V1)
-      input = Input;
-#endif
-      myPid->Compute();
-#if defined(PID_PID_V1)
-      Output = output;
-#endif
-      break;
-  }
-}
-#endif
-
-#ifdef PID_AUTOTUNEPID
-void CalibrateInit() {
-  Program_run_state = PR_CALIBRATE;
-  KilnPID.setManualGains(Prefs[PRF_PID_KP].value.vfloat,
-                          Prefs[PRF_PID_KI].value.vfloat,
-                          Prefs[PRF_PID_KD].value.vfloat);
-  KilnPID.setSetpoint(Prefs[PRF_PID_AUTO_SETPOINT].value.vfloat);
-  KilnPID.setTuningMethod(TuningMethod::ZieglerNichols);
-  KilnPID.setOperationalMode(OperationalMode::Tune);
-  KilnPID.setOscillationMode(OscillationMode::Half);
+    handle_pid(now);
+    _CALIBRATE_max_temperature = max(_CALIBRATE_max_temperature, kiln_temp);
 }
 
-void HandleCalibration() {
-  if (KilnPID.getOperationalMode() == OperationalMode::Normal) {
-    float Kp = KilnPID.getKp();
-    float Ki = KilnPID.getKi();
-    float Kd = KilnPID.getKd();
-
-    DBG dbgLog(LOG_INFO, "[AutoPID] Tuning complete Kp: %.2f \t Ki %.2f \t Kd = %.2f\n", Kp, Ki, Kd);
-    Program_run_state = PR_ENDED;
-    SSR_Off();
-
-    Change_prefs_value(PrefsName[PRF_PID_KP], String(Kp));
-    Change_prefs_value(PrefsName[PRF_PID_KI], String(Ki));
-    Change_prefs_value(PrefsName[PRF_PID_KD], String(Kd));
-
-    Save_prefs();
-  }
+void CalibrateAbort()
+{
+    aTune.Cancel();
+    Program_run_state = PR_ABORTED;
+    Disable_EMR();
+    Disable_SSR();
+    Close_log_file();
+    DBG dbgLog(LOG_DEBUG, "[PID] Calibration aborted by user");
 }
-#endif
+
+void handle_pid(unsigned long now)
+{
+    uint16_t pidWindow = Prefs[PRF_PID_WINDOW].value.uint16;
+    if (now - windowStartTime > pidWindow) {
+        windowStartTime += pidWindow;
+    }
+    bool heater = (pid_out * PID_WINDOW_DIVIDER > now - windowStartTime);
+    heater ? Enable_SSR() : Disable_SSR();
+}

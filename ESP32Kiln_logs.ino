@@ -53,8 +53,6 @@ struct tm timeinfo, *tmm;
   }
   
   EnW_last=0;   // reset last energy consumption with new program
-  
-  Generate_LOGS_INDEX();
 }
 
 
@@ -74,7 +72,7 @@ struct tm timeinfo,*tmm;
     tmp=String(str)+","+String(kiln_temp,0)+","+String(case_temp,0)+","+String((int)(Energy_Usage-EnW_last));
     EnW_last=Energy_Usage;
 #else
-    tmp=String(str)+","+String(kiln_temp,0);
+    tmp=String(str)+","+String(kiln_temp,0)+","+String(case_temp,0);
 #endif
 
   DBG dbgLog(LOG_INFO,"[LOG] Writing to log file:%s\n",tmp.c_str());
@@ -108,7 +106,6 @@ char str[33];
     LOGFile.close();
   }
   Clean_LOGS();
-  Generate_LOGS_INDEX();
 }
 
 

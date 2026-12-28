@@ -30,6 +30,7 @@ void pressed_menu(){
     case M_PREFERENCES: LCD_Display_prefs(); break;
     case M_CONNECT_WIFI: LCD_Reconect_WiFi(); break;
     case M_ABOUT: LCD_Display_about(); break;
+    case M_PID: LCD_Display_pid(); break;
     case M_RESTART: Restart_ESP(); break;
     default: break;
   }
@@ -48,6 +49,7 @@ void button_Short_Press(){
   else if(LCD_State==SCR_PROGRAM_DELETE) LCD_Display_program_delete(0,1);
   else if(LCD_State==SCR_PROGRAM_FULL) LCD_Display_program_summary(0,1);
   else if(LCD_State==SCR_QUICK_PROGRAM) LCD_Display_quick_program(0,2);
+  else if(LCD_State==SCR_PID) LCD_Display_pid(0,1);
   else LCD_display_menu();  // if pressed something else - go back to menu
 }
 
@@ -109,6 +111,7 @@ void Rotate(){
   else if(LCD_State==SCR_PROGRAM_FULL) LCD_Display_program_full(encoderValue);
   else if(LCD_State==SCR_PREFERENCES) LCD_Display_prefs(encoderValue);
   else if(LCD_State==SCR_QUICK_PROGRAM) LCD_Display_quick_program(encoderValue,1);
+  else if(LCD_State==SCR_PID) LCD_Display_pid(encoderValue,0);
 }
 
 
@@ -116,7 +119,7 @@ void Rotate(){
 
 
 
-#ifdef ENCODER0_PINA
+
 // Main input loop task function
 //
 void Input_Loop(void * parameter) {
@@ -168,6 +171,7 @@ void handleInterrupt() {
 // Setup all input pins and interrupts
 //
 void Setup_Input() {
+
   pinMode(ENCODER0_PINA, INPUT_PULLUP); 
   pinMode(ENCODER0_PINB, INPUT_PULLUP);
   pinMode(ENCODER0_BUTTON, INPUT_PULLUP);
@@ -189,4 +193,3 @@ void Setup_Input() {
               1,                /* Priority of the task. */
               NULL,0);            /* Task handle. */
 }
-#endif
