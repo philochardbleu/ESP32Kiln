@@ -23,7 +23,7 @@ build/
 *.spiffs.bin
 *.littlefs.bin
 *.fatfs.bin
-partitions.csv
+# partitions.csv is part of the sketch, do not ignore it
 sdkconfig
 sdkconfig.old
 .pio/

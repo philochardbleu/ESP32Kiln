@@ -3,44 +3,15 @@ import { Camera, Download, Radio } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 
-const SCALE = 4; // 128x64 LCD -> 512x256, same as the original README screenshots
 const LIVE_INTERVAL_MS = 2000;
-const PIXEL_ON = "#111111";
-const PIXEL_OFF = "#ffffff";
 
-interface Frame {
-  width: number;
-  height: number;
-  bits: Uint8Array; // 1 = pixel on, row-major
-}
-
-// Parse an ASCII PBM (P1) image as sent by GET /api/lcd-screenshot
-function parsePbm(text: string): Frame {
-  const body = text.replace(/#[^\n]*/g, "");
-  const header = /^\s*P1\s+(\d+)\s+(\d+)\s/.exec(body);
-  if (!header) throw new Error("Not a P1 PBM image");
-  const width = Number(header[1]);
-  const height = Number(header[2]);
-  const digits = body.slice(header[0].length).replace(/[^01]/g, "");
-  if (digits.length < width * height) throw new Error("Truncated PBM image");
-  const bits = new Uint8Array(width * height);
-  for (let i = 0; i < bits.length; i++) bits[i] = digits.charCodeAt(i) === 49 ? 1 : 0;
-  return { width, height, bits };
-}
-
-function drawFrame(canvas: HTMLCanvasElement, frame: Frame) {
-  canvas.width = frame.width * SCALE;
-  canvas.height = frame.height * SCALE;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.fillStyle = PIXEL_OFF;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = PIXEL_ON;
-  for (let y = 0; y < frame.height; y++) {
-    for (let x = 0; x < frame.width; x++) {
-      if (frame.bits[y * frame.width + x]) ctx.fillRect(x * SCALE, y * SCALE, SCALE, SCALE);
-    }
-  }
+// GET /api/lcd-screenshot sends the colour LCD frame as a BMP image
+async function drawFrame(canvas: HTMLCanvasElement, bmp: Blob) {
+  const image = await createImageBitmap(bmp);
+  canvas.width = image.width;
+  canvas.height = image.height;
+  canvas.getContext("2d")?.drawImage(image, 0, 0);
+  image.close();
 }
 
 function timestamp(): string {
@@ -59,9 +30,8 @@ export function LcdScreenshot() {
   const capture = useCallback(async () => {
     setLoading(true);
     try {
-      const text = await api.getLcdScreenshot();
-      const frame = parsePbm(text);
-      if (canvasRef.current) drawFrame(canvasRef.current, frame);
+      const bmp = await api.getLcdScreenshot();
+      if (canvasRef.current) await drawFrame(canvasRef.current, bmp);
       setHasFrame(true);
       setError("");
     } catch (err) {

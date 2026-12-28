@@ -134,7 +134,10 @@ File dir,file;
   DBG dbgLog(LOG_INFO,"[PRG] Loading directory...\n");
   while(dir.openNextFile()) count++;  // not the prettiest - but we count files first to do proper malloc without fragmenting memory
   DBG dbgLog(LOG_DEBUG,"[PRG]\tcounted %d files\n",count);
+  char selected[MAX_PROGNAME+1]="";   // keep the current selection when the list is reloaded
   if(Programs_DIR){
+    int s=Find_selected_program();
+    if(s>=0) strcpy(selected,Programs_DIR[s].filename);
     free(Programs_DIR);
     Programs_DIR=NULL;
   }
@@ -180,7 +183,11 @@ File dir,file;
       }    
    }
 
-  if(Programs_DIR_size) Programs_DIR[0].sel=1; // make first program selected if we have at least one
+  if(Programs_DIR_size){  // select the same program as before, or the first one
+    int s=0;
+    for(int a=0; a<Programs_DIR_size; a++) if(!strcmp(Programs_DIR[a].filename,selected)) s=a;
+    Programs_DIR[s].sel=1;
+  }
   return 0;
 }
 
@@ -537,10 +544,6 @@ void Program_Loop(void *parameter)
         Read_Energy_INPUT();
       }
 #endif
-      // Do Home screen refreshing if there is a program and if it's running
-      if (LCD_State == SCR_MAIN_VIEW && Program_run_size && LCD_Main == MAIN_VIEW1)
-        LCD_display_mainv1();
-
       // Calibrate
       if (Program_run_state == PR_CALIBRATE)
       {
@@ -561,8 +564,6 @@ void Program_Loop(void *parameter)
           else if (cnt1 == 9)
           {
             cnt1 = 0;
-            if (LCD_Main == MAIN_VIEW2 && (Program_run_state == PR_RUNNING || Program_run_state == PR_PAUSED))
-              LCD_display_mainv2();
             DBG dbgLog(LOG_INFO, "[PRG] Pid_out RAW:%.2f Pid_out:%.2f Now-window:%d WindowSize:%d Prg_state:%d\n", pid_out, pid_out * PID_WINDOW_DIVIDER, (now - windowStartTime), Prefs[PRF_PID_WINDOW].value.uint16, (byte)Program_run_state);
           }
         }

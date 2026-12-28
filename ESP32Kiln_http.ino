@@ -5,7 +5,6 @@
 #include <soc/efuse_reg.h>
 #include <Esp.h>
 #include <ESPAsyncWebServer.h>
-#include <U8g2lib.h>
 #include <Update.h>
 
 // Flag to use from web update to reboot the ESP
@@ -515,39 +514,42 @@ void api_get_debug(AsyncWebServerRequest *request) {
 }
 
 // GET /api/lcd-screenshot
-// Last frame sent to the LCD as an ASCII PBM (P1) image: header, then one line of 0/1 per row
+// What the LCD shows now, as a 16 bit BMP image read straight from the frame buffer
 void api_get_lcd_screenshot(AsyncWebServerRequest *request) {
   if (!api_auth(request)) return;
 
-  uint8_t frame[LCD_SNAPSHOT_SIZE];
-  uint8_t tw, th;
-  bool valid;
-
-  portENTER_CRITICAL(&LCD_snapshot_mux);
-  valid = LCD_snapshot_valid;
-  tw = LCD_snapshot_tw;
-  th = LCD_snapshot_th;
-  if (valid) memcpy(frame, LCD_snapshot, sizeof(frame));
-  portEXIT_CRITICAL(&LCD_snapshot_mux);
-
-  uint16_t w = (uint16_t)tw * 8, h = (uint16_t)th * 8;
-  if (!valid || w == 0 || w > 256) {
+  if (!LCD_front_valid) {
     send_json(request, 503, "{\"error\":\"No LCD frame available\"}");
     return;
   }
 
-  AsyncResponseStream *response = request->beginResponseStream("image/x-portable-bitmap", (size_t)(w + 1) * h + 16);
-  response->addHeader("Cache-Control", "no-store");
-  response->printf("P1\n%u %u\n", w, h);
+  static const size_t head_size = 66, image_size = SCREEN_W * SCREEN_H * 2;
+  AsyncWebServerResponse *response = request->beginResponse("image/bmp", head_size + image_size,
+    [](uint8_t *buffer, size_t max_len, size_t index) -> size_t {
+      // File header, BITMAPINFOHEADER (negative height: top line first), RGB565 masks
+      uint8_t head[head_size] = {'B', 'M'};
+      auto put32 = [&](int pos, uint32_t v) { memcpy(head + pos, &v, 4); };
+      put32(2, head_size + image_size);
+      put32(10, head_size);
+      put32(14, 40);
+      put32(18, SCREEN_W);
+      put32(22, (uint32_t)-SCREEN_H);
+      head[26] = 1;     // planes
+      head[28] = 16;    // bits per pixel
+      head[30] = 3;     // BI_BITFIELDS
+      put32(34, image_size);
+      put32(54, 0xF800);
+      put32(58, 0x07E0);
+      put32(62, 0x001F);
 
-  char row[257];
-  for (uint16_t y = 0; y < h; y++) {
-    for (uint16_t x = 0; x < w; x++) {
-      row[x] = u8x8_capture_get_pixel_2(x, y, frame, tw) ? '1' : '0';
-    }
-    row[w] = '\n';
-    response->write((const uint8_t*)row, w + 1);
-  }
+      size_t len = 0;
+      for (; len < max_len && index < head_size + image_size; len++, index++) {
+        // the LCD wants the high byte first, BMP the low byte
+        buffer[len] = (index < head_size) ? head[index] : LCD_front[(index - head_size) ^ 1];
+      }
+      return len;
+    });
+  response->addHeader("Cache-Control", "no-store");
   request->send(response);
 }
 
