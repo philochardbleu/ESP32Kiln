@@ -11,7 +11,7 @@ ESP32Kiln is a PID temperature controller for high-temperature applications (cer
 This is an **Arduino IDE sketch** — there is no Makefile or CLI build system.
 
 1. **Compile & flash firmware:** Open `ESP32Kiln.ino` in Arduino IDE, select ESP32 board, Upload.
-2. **Upload SPIFFS data** (web UI, config, programs): `Tools > ESP32 Sketch Data Upload` (requires [ESP32FS plugin](https://github.com/me-no-dev/arduino-esp32fs-plugin) in `~/Arduino/tools/`).
+2. **Upload SPIFFS data** (web UI, config, programs): `mkspiffs` + `esptool` commands in the README, "Installation". The IDE plugins (arduino-spiffs-upload, ESP32FS) ignore the project `partitions.csv`, do not suggest them. If the `spiffs` line of `partitions.csv` changes, change the address and size in the README.
 3. **Production build:** Set `#define DEBUG false` in [ESP32Kiln.ino](ESP32Kiln.ino) (line ~53) before flashing — otherwise serial debug output is enabled.
 
 **Required ESP32 framework version:** 3.3.13 or 4.0.0 (both compile). Tested library versions are listed in the README.
@@ -78,7 +78,7 @@ Hardware pins are `#define`d at the top of [ESP32Kiln.h](ESP32Kiln.h):
 - DS18B20 on the SSR radiator: GPIO22 (`ssr_temp`), radiator fan: GPIO33 (`SSR_Fan_Temperature`, `SSR_Fan_Off_Temperature`). By the owner's choice, no alarm or abort on this temperature
 - Encoder: Button=GPIO32, S1=GPIO35, S2=GPIO34
 
-Runtime config is in `data/etc/pidkiln.conf` (INI format). Edit this file before running `ESP32 Sketch Data Upload`. Key settings:
+Runtime config is in `data/etc/pidkiln.conf` (INI format). Edit this file before uploading the SPIFFS data. Key settings:
 - `WiFi_SSID` / `WiFi_Password` — required for network features
 - `PID_Kp`, `PID_Ki`, `PID_Kd` — PID tuning parameters
 - `MAX_Temperature` — hard safety ceiling (default 1350°C)
