@@ -78,7 +78,7 @@ enum { S_BOOT=1, S_START, S_MAIN, S_GRAPH, S_COMMANDS, S_MENU, S_PROGRAM, S_QUIC
 #define LCD_HISTORY 300             // measured temperature samples kept for the graph
 #define LCD_NO_SAMPLE 0xFFFF
 #define LCD_START_GUARD 800         // ms after loading a program when a press can't start it yet
-unsigned long LCD_loaded_at=0;      // when a program was loaded from the LCD
+unsigned long LCD_loaded_at=0;      // when a program was loaded or started from the LCD
 uint16_t LCD_history[LCD_HISTORY];
 uint16_t LCD_history_size=0;
 uint16_t LCD_history_step=10;       // seconds between two samples, doubles each time the buffer is full
@@ -357,16 +357,16 @@ LCD_Lock lock;
 // Record the measured temperature for the graph - called every second
 //
 void LCD_history_tick(){
-static time_t started=0;
+static uint32_t started=0;
 
-  if(started!=Program_run_start){   // new program
-    started=Program_run_start;
+  if(started!=Program_start_uptime){   // new program
+    started=Program_start_uptime;
     LCD_history_size=0;
     LCD_history_step=10;
   }
   if(!LCD_program_active()) return;
-  long elapsed=time(NULL)-Program_run_start;
-  if(!Program_run_start || elapsed<0 || elapsed>30*86400L) return;   // starting right now, or the clock was set after the start
+  long elapsed=Uptime()-Program_start_uptime;
+  if(!Program_start_uptime || elapsed<0) return;   // starting right now
   while(elapsed/LCD_history_step>=LCD_HISTORY){   // full: keep every second sample
     for(int a=0;a<LCD_HISTORY/2;a++) LCD_history[a]=(a*2<LCD_history_size) ? LCD_history[a*2] : LCD_NO_SAMPLE;
     LCD_history_size=(LCD_history_size+1)/2;
@@ -450,7 +450,7 @@ void LCD_Display_program(int dir, boolean pressed);
 void LCD_Display_start(int dir, boolean pressed, boolean refresh);
 void LCD_display_menu();
 
-typedef enum { ASK_NONE, ASK_START, ASK_ABORT, ASK_DELETE, ASK_PID, ASK_RESTART } LCD_ASK;
+typedef enum { ASK_NONE, ASK_START, ASK_ABORT, ASK_DELETE, ASK_PID, ASK_RESTART, ASK_STOP } LCD_ASK;
 
 // The only confirmation screen. Called with the thing to confirm (one of LCD_ASK) to open, then with the encoder turn/press
 //
@@ -468,6 +468,7 @@ boolean calibrating=(Program_run_state==PR_CALIBRATE);
   }
   if(pressed && !yes){    // back to where it was asked
     if(ask==ASK_START || ask==ASK_ABORT) LCD_display_mainv3(0,1);   // same button selected
+    else if(ask==ASK_STOP) LCD_display_main_view();
     else if(ask==ASK_DELETE) LCD_Display_program(0,0);
     else LCD_display_menu();
     return;
@@ -487,7 +488,7 @@ boolean calibrating=(Program_run_state==PR_CALIBRATE);
       else if(LCD_refuse_if_active()) return;
       else CalibrateInit();
     }else{
-      ws_pending_cmd=(ask==ASK_START) ? WS_CMD_START : WS_CMD_ABORT;    // the program task checks that the command is still possible
+      ws_pending_cmd=(ask==ASK_START) ? WS_CMD_START : (ask==ASK_STOP ? WS_CMD_STOP : WS_CMD_ABORT);    // the program task checks that the command is still possible
       vTaskDelay(50 / portTICK_PERIOD_MS);
     }
     LCD_Main=MAIN_VIEW1;
@@ -511,6 +512,10 @@ boolean calibrating=(Program_run_state==PR_CALIBRATE);
     }
     case ASK_ABORT:
       LCD_question(TXT("Abandonner","Abort"),String(TXT("Abandonner la cuisson ","Abort program "))+name+" ?",
+                   TXT("La chauffe sera coupée. La cuisson ne pourra pas être reprise.","Heating will be cut. The firing can't be resumed."),yes);
+      break;
+    case ASK_STOP:
+      LCD_question(TXT("Arrêter","Stop"),String(TXT("Arrêter la cuisson ","Stop program "))+name+" ?",
                    TXT("La chauffe sera coupée. La cuisson ne pourra pas être reprise.","Heating will be cut. The firing can't be resumed."),yes);
       break;
     case ASK_DELETE:
@@ -622,9 +627,23 @@ boolean LCD_press_starts(){
 
 void LCD_start_program(){
   if(millis()-LCD_loaded_at<LCD_START_GUARD) return;   // second click of a double click on the previous screen
+  LCD_loaded_at=millis();
   ws_pending_cmd=WS_CMD_START;
   vTaskDelay(50 / portTICK_PERIOD_MS);
   LCD_display_main_view();
+}
+
+
+// During the firing, also paused, the same button stops it, after a confirmation
+//
+boolean LCD_press_stops(){
+  return LCD_Main==MAIN_VIEW1 && Program_run_size && LCD_program_active() && !strlen(Program_error_text());
+}
+
+
+void LCD_stop_program(){
+  if(millis()-LCD_loaded_at<LCD_START_GUARD) return;   // second click of a double click on the start button
+  LCD_Display_confirm(ASK_STOP);
 }
 
 
@@ -657,8 +676,20 @@ uint32_t color;
   // Kiln temperature
   int w=LCD_text(LCD_kiln_temp(),14,142,F_HUGE,C_HEAT);
   LCD_text("°C",14+w+8,114,F_LARGE,C_HEAT);
-  LCD_text(TXT("Consigne","Set point"),16,212,F_SMALL,C_MUTED);
-  LCD_text(driving ? LCD_temp(set_temp)+" °C" : String("—"),108,211,F_MEDIUM,C_SET);
+  // Difference with the set temperature: negative when the kiln is colder
+  lcd->drawWideLine(18,220,36,220,1.2f,C_SET);
+  lcd->drawWideLine(36,220,27,202,1.2f,C_SET);
+  lcd->drawWideLine(27,202,18,220,1.2f,C_SET);
+  String delta="—";
+  if(driving){
+    delta=LCD_kiln_temp();
+    if(delta!="---"){
+      int diff=(int)lround(kiln_temp)-(int)lround(set_temp);    // same rounding as the temperatures shown
+      delta=(diff>0 ? "+" : "")+String(diff);
+    }
+    delta+=" °C";
+  }
+  LCD_text(delta,48,211,F_MEDIUM,C_SET);
 
 #ifdef SSR_TEMP_PIN
   if(ssr_temp_seen) LCD_text(String("SSR ")+LCD_temp(ssr_temp)+" °C",SCREEN_W-16,212,F_SMALL,ssr_fan ? C_OK : C_MUTED,lgfx::middle_right);
@@ -706,9 +737,9 @@ uint32_t color;
     }
     if(progress>=0 && !fault.length()){
       const int bw=236;
-      lcd->fillSmoothRoundRect(12,438,bw,14,7,C_PANEL);
-      if(progress>0.06f) lcd->fillSmoothRoundRect(12,438,(int)(bw*progress),14,7,C_OK);
-      LCD_text(String((int)(progress*100))+" %",SCREEN_W-12,445,F_MEDIUM,C_TEXT,lgfx::middle_right);
+      lcd->fillSmoothRoundRect(12,418,bw,8,4,C_PANEL);
+      if(progress>0.04f) lcd->fillSmoothRoundRect(12,418,(int)(bw*progress),8,4,C_OK);
+      LCD_text(String((int)(progress*100))+" %",SCREEN_W-12,422,F_SMALL,C_TEXT,lgfx::middle_right);
     }
   }
 
@@ -720,7 +751,9 @@ uint32_t color;
     LCD_text(TXT("Aucun programme chargé","No program loaded"),16,320,F_MEDIUM,C_TEXT);
     LCD_text(TXT("Appuyez pour ouvrir le menu","Press the knob to open the menu"),16,350,F_SMALL,C_MUTED);
   }else if(LCD_press_starts()){
-    LCD_button(TXT("Appuyez pour démarrer","Press to start"),12,418,SCREEN_W-24,54,true);
+    LCD_button(TXT("Appuyez pour démarrer","Press to start"),12,432,SCREEN_W-24,44,true);
+  }else if(LCD_press_stops()){
+    LCD_button(TXT("Appuyez pour arrêter","Press to stop"),12,432,SCREEN_W-24,44,true);
   }else if(Program_run_size && !active){
     LCD_text(TXT("Tournez : courbe, puis démarrage","Turn the knob: graph, then start"),16,445,F_SMALL,C_MUTED);
   }
@@ -1103,9 +1136,9 @@ int LCD_net_count=0;
 // Look for networks, the strongest first, each name once
 //
 void LCD_scan_wifi(){
-wifi_mode_t mode=WiFi.getMode();
-
   LCD_toast(TXT("Recherche des réseaux WiFi…","Looking for WiFi networks…"),C_SET,0);
+  boolean stopped=WiFi_boot_stop();   // still connecting since the start
+  wifi_mode_t mode=WiFi.getMode();
   if(mode==WIFI_STA && !WiFi.isConnected()) WiFi.disconnect();   // no scan is possible during a connection attempt
   int found=WiFi.scanNetworks();
   LCD_net_count=0;
@@ -1120,6 +1153,7 @@ wifi_mode_t mode=WiFi.getMode();
   }
   WiFi.scanDelete();
   if(WiFi.getMode()!=mode) WiFi.mode(mode);   // scanning turns the client mode on
+  if(stopped) WiFi_boot_start();
 }
 
 

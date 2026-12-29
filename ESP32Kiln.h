@@ -174,6 +174,7 @@ PROGRAM* Program_run;             // running program (made as copy of selected P
 uint8_t Program_run_size=0;       // number of entries in running program (since elements count from 0 - this value is actually bigger by 1 then numbers of steps)
 char *Program_run_desc=NULL,*Program_run_name=NULL;
 time_t Program_run_start=0;       // date/time of started program
+uint32_t Program_start_uptime=0;   // same as Program_run_start, on the clock that is never set (Uptime())
 time_t Program_run_end=0;         // date/time when program ends - during program it's ETA
 int Program_run_step=-1;          // at which step are we now... (has to be it - so we can give it -1)
 uint16_t Program_start_temp=0;    // temperature on start of the program
@@ -402,6 +403,7 @@ Session sessions[MAX_SESSIONS];
 */
 uint8_t *LCD_front=NULL;
 bool LCD_front_valid=false;
+#define START_SCREEN_MS 2000    // how long the start screen is shown
 bool LCD_ready=false;     // false while booting: the encoder and the screen refresh wait for the end of setup()
 
 /*
@@ -426,6 +428,7 @@ volatile WS_COMMAND ws_pending_cmd = WS_CMD_NONE;
 **
 */
 void load_msg(const char *msg);
+uint32_t Uptime();
 void Restart_ESP();
 void LCD_Display_quick_program(int dir=0,byte pos=0);
 

@@ -427,6 +427,29 @@ void RESUME_Program(){
 }
 
 
+// Seconds since the controller was started. Goes on regularly when the clock is set
+//
+uint32_t Uptime(){
+  return esp_timer_get_time()/1000000;
+}
+
+
+// Called every second. The WiFi can come long after the start of a program, and NTP then sets the clock:
+// move the start and the end of the program by the same time, they are shown and sent as dates
+//
+void Clock_check(){
+static time_t offset=0;       // clock when the controller was started
+time_t now_offset=time(NULL)-Uptime(), jump=now_offset-offset;
+
+  if(jump>-3 && jump<3) return;     // rounding
+  if(offset){
+    if(Program_run_start) Program_run_start+=jump;
+    if(Program_run_end) Program_run_end+=jump;
+  }
+  offset=now_offset;
+}
+
+
 // Recalculate ETA based on current step
 //
 void Program_recalculate_ETA(boolean dwell=false){
@@ -443,7 +466,7 @@ void Program_recalculate_ETA(boolean dwell=false){
 // This is functional called every second - if program is running. It calculates temperature grow, sets targets etc.
 //
 void Program_calculate_steps(boolean prg_start=false){
-static time_t step_start,next_step_end;
+static uint32_t next_step_end;     // on Uptime(): the clock can be set by NTP during the program
 static uint16_t cnt1=1,cnt2=1;
 static boolean is_it_dwell=false;
 
@@ -485,7 +508,7 @@ static boolean is_it_dwell=false;
     }
 
     // calculate next step
-    if(time(NULL)>next_step_end){
+    if(Uptime()>next_step_end){
       DBG dbgLog(LOG_DEBUG,"[DBG] Calculating new step!\n");
       if(!is_it_dwell){  // we have finished full step togo+dwell (or this is first step)
         Program_run_step++; // lets icrement step
@@ -496,9 +519,8 @@ static boolean is_it_dwell=false;
         }
         DBG dbgLog(LOG_DEBUG,"[PRG] Calculating new NORMAL step!\n");
         is_it_dwell=true;   // next step will be dwell
-        step_start=time(NULL);
-        next_step_end=step_start+Program_run[Program_run_step].togo*60;
-        DBG dbgLog(LOG_DEBUG,"[PRG] Next step:%d Start step:%d Togo:%d Run_step:%d/%d Set_temp:%.3f\n",next_step_end,step_start,Program_run[Program_run_step].togo,Program_run_step,Program_run_size,set_temp);
+        next_step_end=Uptime()+Program_run[Program_run_step].togo*60;
+        DBG dbgLog(LOG_DEBUG,"[PRG] Next step:%d Now:%d Togo:%d Run_step:%d/%d Set_temp:%.3f\n",next_step_end,Uptime(),Program_run[Program_run_step].togo,Program_run_step,Program_run_size,set_temp);
         
         if(Program_run_step>0){ // is this a next step?
           temp_incr=Program_run[Program_run_step].togo ? (float)(Program_run[Program_run_step].temp-Program_run[Program_run_step-1].temp)/(Program_run[Program_run_step].togo*60) : 0; // no ramp time - dwell part will set the temperature
@@ -513,10 +535,9 @@ static boolean is_it_dwell=false;
         DBG dbgLog(LOG_DEBUG,"[DBG] Calculating new DWELL step!");
         is_it_dwell=false;      // next step will be normal
         temp_incr=0;
-        step_start=time(NULL);
-        next_step_end=step_start+Program_run[Program_run_step].dwell*60;
+        next_step_end=Uptime()+Program_run[Program_run_step].dwell*60;
         set_temp=Program_run[Program_run_step].temp;
-        DBG dbgLog(LOG_DEBUG,"[PRG] Next step:%d Start step:%d Togo:%d Run_step:%d/%d Set_temp:%f\n",next_step_end,step_start,Program_run[Program_run_step].dwell,Program_run_step,Program_run_size,set_temp);
+        DBG dbgLog(LOG_DEBUG,"[PRG] Next step:%d Now:%d Togo:%d Run_step:%d/%d Set_temp:%f\n",next_step_end,Uptime(),Program_run[Program_run_step].dwell,Program_run_step,Program_run_size,set_temp);
         Program_recalculate_ETA(true);  // recalculate ETA for dwell
       }
     }
@@ -557,7 +578,9 @@ void START_Program(){
   Enable_EMR();
 
   KilnPID.SetTunings(Prefs[PRF_PID_KP].value.vfloat,Prefs[PRF_PID_KI].value.vfloat,Prefs[PRF_PID_KD].value.vfloat,Prefs[PRF_PID_POE].value.uint8); // set actual PID parameters
+  Clock_check();
   Program_run_start=time(NULL);
+  Program_start_uptime=Uptime();
   Program_calculate_steps(true);
   windowStartTime=millis();
 
@@ -627,6 +650,7 @@ void Program_Loop(void *parameter)
     {
 
       Program_loop_missed = 0;
+      Clock_check();
 
       // Update temperature readout
       Update_TemperatureA();
@@ -714,7 +738,7 @@ void Program_Loop(void *parameter)
         case WS_CMD_START:  START_Program(); break;
         case WS_CMD_RESUME: RESUME_Program(); break;
         case WS_CMD_PAUSE:  PAUSE_Program(); break;
-        case WS_CMD_STOP:   END_Program(); break;
+        case WS_CMD_STOP:   if(Program_active()) END_Program(); break;   // it can end while the LCD asks for confirmation
         case WS_CMD_ABORT:  ABORT_Program(PR_ERR_USER_ABORT); break;
         default: break;
       }

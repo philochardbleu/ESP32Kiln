@@ -1,4 +1,8 @@
 2.1 (2026.12.29)
+- the main screen shows the difference between the kiln and the set temperature instead of the set temperature
+- the start button of the main screen becomes a stop button during the firing, with a No/Yes confirmation
+- the start screen stays 2 seconds, whatever the WiFi does: the connection goes on in the background
+- setting the clock over the network during a program no longer changes the length of its steps
 - temperature of the SSR radiator with a DS18B20 on GPIO22, shown on the LCD and sent over MQTT (ssr_temp)
 - fan output on GPIO33, on over SSR_Fan_Temperature (50C by default, 0 = never), off under SSR_Fan_Off_Temperature (45C by default)
 - the LCD has a single settings page (thermocouple, module, fan), in the menu or with a 5 seconds press; the long read-only list is left to the web page
