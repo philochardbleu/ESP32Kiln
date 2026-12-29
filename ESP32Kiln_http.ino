@@ -175,7 +175,7 @@ void api_get_preferences(AsyncWebServerRequest *request) {
     if (a > 1) json += ",";
     json += "\"" + String(PrefsName[a]) + "\":";
     if (Prefs[a].type == STRING) {
-      json += "\"" + String(Prefs[a].value.str ? Prefs[a].value.str : "") + "\"";
+      json += "\"" + json_escape(String(Prefs[a].value.str ? Prefs[a].value.str : "")) + "\"";
     } else if (Prefs[a].type == UINT8) {
       json += String(Prefs[a].value.uint8);
     } else if (Prefs[a].type == UINT16) {
@@ -237,8 +237,10 @@ void api_post_preferences(AsyncWebServerRequest *request) {
     while (nextNonSpace < (int)sbody.length() && sbody[nextNonSpace] == ' ') nextNonSpace++;
 
     if (sbody[nextNonSpace] == '"') {
-      int q2 = sbody.indexOf("\"", nextNonSpace + 1);
-      val = sbody.substring(nextNonSpace + 1, q2);
+      for (int i = nextNonSpace + 1; i < (int)sbody.length() && sbody[i] != '"'; i++) {
+        if (sbody[i] == '\\') i++;   // \" and \\ in passwords
+        val += sbody[i];
+      }
     } else {
       // Number value - find end (comma, brace, or end)
       int end = nextNonSpace;
@@ -752,6 +754,13 @@ void ws_loop() {
 **
 */
 void SETUP_WebServer(void) {
+static bool ready = false;
+
+  if (ready) {    // WiFi was restarted: the handlers are still there
+    server.begin();
+    return;
+  }
+  ready = true;
   init_sessions();
 
   // WebSocket

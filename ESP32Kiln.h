@@ -91,19 +91,14 @@ PID KilnPID(&kiln_temp, &pid_out, &set_temp, 0, 0, 0, P_ON_E, DIRECT);
 typedef enum {
   SCR_MAIN_VIEW,      // group of main screens showing running program
   SCR_MENU,           // menu
-  SCR_PROGRAM_LIST,   // list of all programs
-  SCR_PROGRAM_SHOW,   // showing program content
-  SCR_PROGRAM_DELETE, // deleting program
-  SCR_PROGRAM_FULL,   // step by step program display
+  SCR_START,          // choice of the program, after boot or from the menu
+  SCR_PROGRAM,        // selected program step by step, use or delete it
   SCR_QUICK_PROGRAM,  // set manually desire, single program step
-  SCR_ABOUT,          // short info screen
-  SCR_PREFERENCES,    // show current preferences
-  SCR_OTHER,          // some other screens like about that are stateless
-  SCR_PID,            // PID tuning screen
-  SCR_RESTART,        // restart confirmation
-  SCR_START,          // choice of the program, after boot
-  SCR_COMMAND,        // confirmation before starting or aborting a program
-  SCR_SETTINGS        // thermocouple settings, opened by holding the button for 5 seconds
+  SCR_INFO,           // information and WiFi reconnection
+  SCR_WIFI,           // choice of the WiFi network and its password
+  SCR_CONFIRM,        // No/Yes question, the same for everything
+  SCR_OTHER,          // messages, a press goes to the menu
+  SCR_SETTINGS        // thermocouple and fan settings, in the menu too, opened by holding the button for 5 seconds
 } LCD_State_enum;
 
 typedef enum { // different main screens
@@ -116,11 +111,10 @@ typedef enum { // different main screens
 typedef enum { // menu positions
   M_SCR_MAIN_VIEW,
   M_LIST_PROGRAMS,
+  M_PROGRAM,
   M_QUICK_PROGRAM,
   M_INFORMATIONS,
   M_PREFERENCES,
-  M_CONNECT_WIFI,
-  M_ABOUT,
   M_PID,
   M_RESTART,
   M_END
@@ -138,18 +132,8 @@ LCD_SCR_MENU_Item_enum LCD_Menu=M_SCR_MAIN_VIEW; // menu items
 #define TXT(fr,en) en
 #endif
 
-const char *Menu_Names[] = {TXT("Accueil","Home"), TXT("Programmes","Programs"), TXT("Programme rapide","Quick program"), TXT("Informations","Information"), TXT("Réglages","Preferences"), TXT("Reconnecter le WiFi","Reconnect WiFi"), TXT("À propos","About"), TXT("Auto-réglage PID","PID auto-tune"), TXT("Redémarrer","Restart")};
+const char *Menu_Names[] = {TXT("Accueil","Home"), TXT("Programmes","Programs"), TXT("Étapes du programme","Program steps"), TXT("Programme rapide","Quick program"), TXT("Informations","Information"), TXT("Paramètres","Settings"), TXT("Auto-réglage PID","PID auto-tune"), TXT("Redémarrer","Restart")};
 
-typedef enum { // program menu positions
-  P_EXIT,
-  P_SHOW,
-  P_LOAD,
-  P_DELETE,
-  P_end
-} LCD_PSCR_MENU_Item_enum;
-
-const char *Prog_Menu_Names[] = {TXT("Retour","Exit"),TXT("Détail","Show"),TXT("Charger","Load"),TXT("Effacer","Delete")};
-const uint8_t Prog_Menu_Size=4;
 
 /*
 ** ST7796S LCD, 3.5" 320x480, 4-wire SPI (VSPI), used vertically
@@ -324,6 +308,7 @@ typedef enum { // program menu positions
   PRF_TC_MODULE,
   PRF_TC_TYPE,
   PRF_SSR_FAN_TEMP,   // radiator temperature that starts the fan, 0 = never
+  PRF_SSR_FAN_OFF,    // radiator temperature that stops it, always below the one that starts it
 
   PRF_DBG_SERIAL,
   PRF_DBG_SYSLOG,
@@ -347,7 +332,7 @@ const char *PrefsName[]={
 "NTP_Server1","NTP_Server2","NTP_Server3","GMT_Offset_sec","Daylight_Offset_sec","Initial_Date","Initial_Time",
 "PID_Algorithm", "PID_Window","PID_Kp","PID_Ki","PID_Kd","PID_POE","PID_Temp_Threshold", "PID_MeasureInterval",
 "LOG_Window","LOG_Files_Limit",
-"MIN_Temperature","MAX_Temperature","MAX_Housing_Temperature","Thermal_Runaway","Alarm_Timeout","MAX31855_Error_Grace_Count","Thermocouple_Module","Thermocouple_Type","SSR_Fan_Temperature",
+"MIN_Temperature","MAX_Temperature","MAX_Housing_Temperature","Thermal_Runaway","Alarm_Timeout","MAX31855_Error_Grace_Count","Thermocouple_Module","Thermocouple_Type","SSR_Fan_Temperature","SSR_Fan_Off_Temperature",
 "DBG_Serial","DBG_Syslog","DBG_Syslog_Srv","DBG_Syslog_Port",
 "MQTT_Server","MQTT_Port","MQTT_Username","MQTT_Password","MQTT_Topic","MQTT_Interval","MQTT_Control",
 };
@@ -386,8 +371,8 @@ File CSVFile,LOGFile;
 ** Other stuff
 **
 */
-const char *PVer = "ESP32Kiln v2.0";
-const char *PDate = "2026.12.05";
+const char *PVer = "ESP32Kiln v2.1";
+const char *PDate = "2026.12.29";
 
 // If defined debug - do debug, otherwise comment out all debug lines
 #define DBG if(DEBUG)
@@ -441,7 +426,7 @@ volatile WS_COMMAND ws_pending_cmd = WS_CMD_NONE;
 **
 */
 void load_msg(const char *msg);
-void LCD_Display_program_summary(int dir=0,byte load_prg=0);
+void Restart_ESP();
 void LCD_Display_quick_program(int dir=0,byte pos=0);
 
 uint8_t Cleanup_program(uint8_t err=0);

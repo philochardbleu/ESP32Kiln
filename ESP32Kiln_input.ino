@@ -24,14 +24,13 @@ void ICACHE_RAM_ATTR handleInterrupt ();
 void pressed_menu(){
   switch(LCD_Menu){
     case M_SCR_MAIN_VIEW: LCD_Display_home(); break;
-    case M_LIST_PROGRAMS: Load_programs_dir(); LCD_display_programs(); break;
+    case M_LIST_PROGRAMS: Load_programs_dir(); LCD_Display_start(); break;
+    case M_PROGRAM: Load_programs_dir(); LCD_Display_program(); break;
     case M_QUICK_PROGRAM: LCD_Display_quick_program(0,0); break;
     case M_INFORMATIONS: LCD_Display_info(); break;
-    case M_PREFERENCES: LCD_Display_prefs(); break;
-    case M_CONNECT_WIFI: LCD_Reconect_WiFi(); break;
-    case M_ABOUT: LCD_Display_about(); break;
-    case M_PID: LCD_Display_pid(); break;
-    case M_RESTART: LCD_Display_restart(); break;
+    case M_PREFERENCES: LCD_Display_settings(); break;
+    case M_PID: LCD_Display_confirm(ASK_PID); break;
+    case M_RESTART: LCD_Display_confirm(ASK_RESTART); break;
     default: break;
   }
 }
@@ -46,14 +45,11 @@ void button_Short_Press(){
   else if(LCD_State==SCR_MAIN_VIEW && LCD_Main==MAIN_VIEW3) LCD_display_mainv3(0,2);
   else if(LCD_State==SCR_MAIN_VIEW && LCD_press_starts()) LCD_start_program();
   else if(LCD_State==SCR_START) LCD_Display_start(0,1);
-  else if(LCD_State==SCR_PROGRAM_LIST) LCD_Display_program_summary(0,0);
-  else if(LCD_State==SCR_PROGRAM_SHOW) LCD_Display_program_summary(0,2);
-  else if(LCD_State==SCR_PROGRAM_DELETE) LCD_Display_program_delete(0,1);
-  else if(LCD_State==SCR_PROGRAM_FULL) LCD_Display_program_summary(0,1);
+  else if(LCD_State==SCR_PROGRAM) LCD_Display_program(0,1);
   else if(LCD_State==SCR_QUICK_PROGRAM) LCD_Display_quick_program(0,2);
-  else if(LCD_State==SCR_PID) LCD_Display_pid(0,1);
-  else if(LCD_State==SCR_RESTART) LCD_Display_restart(0,1);
-  else if(LCD_State==SCR_COMMAND) LCD_Display_command(0,1);
+  else if(LCD_State==SCR_INFO) LCD_Display_info(0,1);
+  else if(LCD_State==SCR_WIFI) LCD_Display_wifi(0,1);
+  else if(LCD_State==SCR_CONFIRM) LCD_Display_confirm(ASK_NONE,0,1);
   else if(LCD_State==SCR_SETTINGS) LCD_Display_settings(0,1);
   else LCD_display_menu();  // if pressed something else - go back to menu
 }
@@ -66,11 +62,7 @@ void button_Long_Press(){
   if(LCD_State==SCR_MENU){ // we are in menu - switch to main screen
     LCD_Display_home();
     return;
-  }else if(LCD_State==SCR_PROGRAM_SHOW){ // if we are showing program - go to program list
-    LCD_State=SCR_PROGRAM_LIST;
-    LCD_display_programs(); // LCD_Program is global
-    return;
-  }else{ // If we are in MAIN screen or Program list or in unknown area to to -> menu
+  }else{ // anywhere else - go to the menu
     LCD_State=SCR_MENU; // switching to menu
     LCD_display_menu();
     return;    
@@ -106,18 +98,11 @@ void Rotate(){
     }
     LCD_display_menu();
     return;
-  }else if(LCD_State==SCR_PROGRAM_LIST){
-    DBG dbgLog(LOG_DEBUG,"[INPUT] Rotate, PROGRAMS: Encoder turn: %d\n",encoderValue);
-    rotate_selected_program(encoderValue);
-    LCD_display_programs();
-  }else if(LCD_State==SCR_PROGRAM_SHOW) LCD_Display_program_summary(encoderValue,1);
-  else if(LCD_State==SCR_PROGRAM_DELETE) LCD_Display_program_delete(encoderValue,0);
-  else if(LCD_State==SCR_PROGRAM_FULL) LCD_Display_program_full(encoderValue);
-  else if(LCD_State==SCR_PREFERENCES) LCD_Display_prefs(encoderValue);
+  }else if(LCD_State==SCR_PROGRAM) LCD_Display_program(encoderValue,0);
   else if(LCD_State==SCR_QUICK_PROGRAM) LCD_Display_quick_program(encoderValue,1);
-  else if(LCD_State==SCR_PID) LCD_Display_pid(encoderValue,0);
-  else if(LCD_State==SCR_RESTART) LCD_Display_restart(encoderValue,0);
-  else if(LCD_State==SCR_COMMAND) LCD_Display_command(encoderValue,0);
+  else if(LCD_State==SCR_INFO) LCD_Display_info(encoderValue,0);
+  else if(LCD_State==SCR_WIFI) LCD_Display_wifi(encoderValue,0);
+  else if(LCD_State==SCR_CONFIRM) LCD_Display_confirm(ASK_NONE,encoderValue,0);
   else if(LCD_State==SCR_START) LCD_Display_start(encoderValue,0);
   else if(LCD_State==SCR_SETTINGS) LCD_Display_settings(encoderValue,0);
 }

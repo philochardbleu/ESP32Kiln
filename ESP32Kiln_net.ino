@@ -107,7 +107,7 @@ boolean Start_WiFi_AP(){
 boolean Start_WiFi_CLIENT(){
 
   if(!Prefs[PRF_WIFI_MODE].value.uint8) return 1;   // if WiFi disabled
-  if(strlen(Prefs[PRF_WIFI_SSID].value.str)<1 || strlen(Prefs[PRF_WIFI_PASS].value.str)<1) return 1;  // missing SSI or password
+  if(strlen(Prefs[PRF_WIFI_SSID].value.str)<1) return 1;  // missing SSID. No password = open network
 
   WiFi.mode(WIFI_STA);
    
@@ -132,7 +132,7 @@ boolean Start_WiFi_CLIENT(){
 boolean Setup_WiFi(){
 struct tm timeinfo;
 
-  Setup_start_date();
+  if(time(NULL)<1600000000L) Setup_start_date();    // only if the clock was never set: going back in time would block a running program
 
   if(Prefs[PRF_WIFI_MODE].value.uint8){ // we have WiFi enabled in config - start it
     int err=0;

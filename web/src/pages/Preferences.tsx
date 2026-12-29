@@ -250,6 +250,7 @@ const Preferences = () => {
           <FormRow label="Thermal Runaway timeout (minutes, 0 = disabled)" name="Thermal_Runaway" type="number" value={f("Thermal_Runaway")} onChange={onChange} />
           <FormRow label="Alarm duration after abort (seconds, 0 = disabled)" name="Alarm_Timeout" type="number" value={f("Alarm_Timeout")} onChange={onChange} />
           <FormRow label="SSR radiator temperature that starts the fan (°C, 0 = never)" name="SSR_Fan_Temperature" type="number" value={f("SSR_Fan_Temperature")} onChange={onChange} />
+          <FormRow label="SSR radiator temperature that stops the fan (°C, below the previous one)" name="SSR_Fan_Off_Temperature" type="number" value={f("SSR_Fan_Off_Temperature")} onChange={onChange} />
           <FormRow label="Thermocouple read errors tolerated before abort" name="MAX31855_Error_Grace_Count" type="number" value={f("MAX31855_Error_Grace_Count")} onChange={onChange} />
         </Fieldset>
 

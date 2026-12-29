@@ -99,7 +99,9 @@ int pos=0;
       line.trim();
       if(!line.length()) continue;         // empty line - skip it
       if(line.startsWith("#")) continue;   // skip every comment line
-      if(pos=line.indexOf("#")){
+      // WiFi name and password can contain #, so there is no comment after them on the same line
+      boolean wifi=line.startsWith(PrefsName[PRF_WIFI_SSID]) || line.startsWith(PrefsName[PRF_WIFI_PASS]);
+      if(!wifi && (pos=line.indexOf("#"))){
         line=line.substring(0,pos);
         line.trim(); // trim again after removing comment
       }
@@ -284,6 +286,10 @@ char tmp[30];
       case PRF_SSR_FAN_TEMP:
         Prefs[PRF_SSR_FAN_TEMP].type=UINT16;
         Prefs[PRF_SSR_FAN_TEMP].value.uint16=50;
+        break;
+      case PRF_SSR_FAN_OFF:
+        Prefs[PRF_SSR_FAN_OFF].type=UINT16;
+        Prefs[PRF_SSR_FAN_OFF].value.uint16=45;
         break;
 
       case PRF_DBG_SERIAL:

@@ -315,7 +315,7 @@ float t;
 
 #ifdef SSR_FAN_PIN
 void Control_SSR_fan(){
-boolean on=ssr_fan_wanted(ssr_fan, ssr_temp, Prefs[PRF_SSR_FAN_TEMP].value.uint16, Program_active());
+boolean on=ssr_fan_wanted(ssr_fan, ssr_temp, Prefs[PRF_SSR_FAN_TEMP].value.uint16, Prefs[PRF_SSR_FAN_OFF].value.uint16, Program_active());
   if(on!=ssr_fan) DBG dbgLog(LOG_INFO,"[ADDONS] SSR radiator fan %s at %.1fC\n",on ? "on" : "off",ssr_temp);
   ssr_fan=on;
   digitalWrite(SSR_FAN_PIN, on ? HIGH : LOW);

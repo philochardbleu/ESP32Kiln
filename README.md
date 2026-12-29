@@ -84,9 +84,9 @@ not connected | 9 - SDA-O
 
 The screen is used vertically (320x480). If it is upside down, set `LCD_ROTATION` to 2 in ESP32Kiln.h.
 
-After boot, the screen offers the last started program. Turn to choose another one, press for OK, then press again to start the firing.
+After boot, the screen offers the last started program. Turn to choose another one, press for OK, then press again to start the firing. "Étapes du programme" in the menu shows the selected program step by step and can delete it.
 
-Hold the encoder button for 5 seconds to open the thermocouple settings (type and module). They are not available while the kiln is running.
+The "Paramètres" page of the menu sets the thermocouple, its module, the radiator temperatures that start and stop the fan, and the WiFi network with its password. The network is chosen from a list of those found; a hidden one has to be typed in the web page. Holding the encoder button for 5 seconds opens it from any screen. It is not available while the kiln is running. All other preferences are on the web page.
 
 **Never connect SDA-O to GPIO 19**, although it is the usual VSPI MISO pin: here GPIO 19 drives the SSR.
 
@@ -145,7 +145,7 @@ Put a 4,7k resistor between DQ and 3,3V. The sensor needs all three wires (paras
 
 **SSR radiator fan (optional)**
 
-GPIO 33 goes HIGH when the radiator is over `SSR_Fan_Temperature` (preferences, 50°C by default, 0 = never), and LOW again 5°C lower. If the DS18B20 does not answer, the fan runs during the whole firing. The state is sent over MQTT (`ssr_fan`), and the temperature turns green on the LCD while the fan runs.
+GPIO 33 goes HIGH when the radiator is over `SSR_Fan_Temperature` (preferences, 50°C by default, 0 = never), and LOW again at `SSR_Fan_Off_Temperature` (45°C by default). If the DS18B20 does not answer, the fan runs during the whole firing. The state is sent over MQTT (`ssr_fan`), and the temperature turns green on the LCD while the fan runs.
 
 A GPIO can't feed a fan: use a logic level N-MOSFET (or a MOSFET module that accepts 3,3V) between the fan and GND, 10k from gate to GND so the fan stays off while the ESP32 starts, and a flyback diode across the fan. GPIO 33 is also the pin of the optional power meter: to use both, change `SSR_FAN_PIN` in ESP32Kiln.h.
 
