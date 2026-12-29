@@ -216,6 +216,7 @@ typedef enum {
   PR_ERR_HEATER_STUCK,    // temperature is climbing with heater off
   PR_ERR_PROGRAM_TOO_HOT, // program goes over what is allowed or measurable - not started
   PR_ERR_NO_SENSOR,       // no valid temperature - not started
+  PR_ERR_UPDATE,          // firmware update in progress - not started
   PR_ERR_end
 } PROGRAM_ERROR_STATE;
 
@@ -420,6 +421,16 @@ typedef enum {
   WS_CMD_ABORT
 } WS_COMMAND;
 volatile WS_COMMAND ws_pending_cmd = WS_CMD_NONE;
+
+/*
+** Updates over the network (Arduino IDE or web page)
+** An update and a running kiln exclude each other: see Claim_run() and Claim_update()
+*/
+portMUX_TYPE Claim_mux = portMUX_INITIALIZER_UNLOCKED;
+volatile bool Update_running = false;       // an update is being written, or is waiting for the restart
+volatile bool OTA_reload = false;           // preferences have changed - take the new password
+volatile bool OTA_restart_wanted = false;   // update written by the web page - restart
+volatile unsigned long OTA_restart_at = 0;  // when to do it: leaves the time to answer the browser
 
 /*
 ** Function defs

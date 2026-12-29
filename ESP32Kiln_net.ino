@@ -169,3 +169,67 @@ boolean Restart_WiFi(){
   delay(500);
   return Setup_WiFi();
 }
+
+
+/*
+** Updates from the Arduino IDE
+**
+*/
+
+boolean ArduinoOTA_owner=false;      // the update in progress comes from the Arduino IDE
+
+// Prepare ArduinoOTA. OTA_loop() starts and stops it
+//
+void Setup_OTA(){
+  ArduinoOTA.setHostname("ESP32Kiln");
+  ArduinoOTA.onStart([]() {
+    // The program task is here, so only a PID tuning started from the LCD at this very moment can get in the way
+    if(!Claim_update()){
+      DBG dbgLog(LOG_ERR,"[OTA] Refused, the kiln is running\n");
+      Update.abort();
+      return;
+    }
+    ArduinoOTA_owner=true;
+    Disable_SSR();
+    Disable_EMR();
+    DBG dbgLog(LOG_INFO,"[OTA] Start updating: %s\n",ArduinoOTA.getCommand()==U_FLASH ? "sketch" : "filesystem");
+  });
+}
+
+
+// Called all the time from Program_Loop. The kiln answers the Arduino IDE only when it is not running:
+// during a firing, a tuning or an update by the web page the network port is closed, so nothing can block the regulation
+//
+void OTA_loop(){
+static boolean listening=false;
+
+  if(OTA_restart_wanted && (long)(millis()-OTA_restart_at)>=0) Restart_ESP();
+
+  boolean network=(WiFi.getMode()==WIFI_AP) || (WiFi.getMode()==WIFI_STA && WiFi.isConnected());
+  boolean wanted=network && !Program_active() && !Update_running;
+
+  if(listening && (!wanted || OTA_reload)){
+    ArduinoOTA.end();
+    listening=false;
+  }
+  if(!wanted) return;
+
+  if(!listening){
+    static boolean no_password=false;
+    if(OTA_reload || !no_password){
+      OTA_reload=false;
+      no_password=!strlen(Prefs[PRF_AUTH_PASS].value.str);
+      if(no_password) DBG dbgLog(LOG_ERR,"[OTA] Auth_Password is empty - no update from the Arduino IDE\n");
+    }
+    if(no_password) return;     // never without a password
+    ArduinoOTA.setPassword(Prefs[PRF_AUTH_PASS].value.str);
+    ArduinoOTA.begin();
+    listening=true;
+  }
+
+  ArduinoOTA.handle();          // returns after the whole update, which restarts the controller
+  if(ArduinoOTA_owner){   // still here: the update has failed
+    ArduinoOTA_owner=false;
+    Update_running=false;
+  }
+}

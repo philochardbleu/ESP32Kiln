@@ -308,6 +308,30 @@ boolean Program_active(){
 }
 
 
+// Go to a state that heats (start of a program or of the PID tuning). Refused during an update
+//
+boolean Claim_run(PROGRAM_RUN_STATE state){
+boolean ok;
+  portENTER_CRITICAL(&Claim_mux);
+  ok=!Update_running && !Program_active();
+  if(ok) Program_run_state=state;
+  portEXIT_CRITICAL(&Claim_mux);
+  return ok;
+}
+
+
+// Reserve the controller for an update. Refused if the kiln is running (also paused or tuning) or if there is already an update
+//
+boolean Claim_update(){
+boolean ok;
+  portENTER_CRITICAL(&Claim_mux);
+  ok=!Update_running && !Program_active();
+  if(ok) Update_running=true;
+  portEXIT_CRITICAL(&Claim_mux);
+  return ok;
+}
+
+
 // Description of the last program error or of current thermocouple problem - empty if everything is fine
 //
 const char *Program_error_text(){
@@ -325,6 +349,7 @@ const char *Program_error_text(){
     case PR_ERR_NO_RISE: return TXT("Le four chauffe mais la température ne monte pas","Heating, but temperature does not rise");
     case PR_ERR_HEATER_STUCK: return TXT("Chauffe coupée mais la température monte : SSR bloqué ? Coupez le courant !","Heater is off, but temperature keeps rising - SSR stuck? Cut the power!");
     case PR_ERR_PROGRAM_TOO_HOT: return TXT("Non démarré : programme au-dessus du maximum autorisé ou de la plage de la sonde","Not started: program is hotter than the maximum temperature or the thermocouple range");
+    case PR_ERR_UPDATE: if(Update_running) return TXT("Non démarré : mise à jour en cours","Not started: update in progress"); break;
     case PR_ERR_NO_SENSOR: if(TempA_status==TC_OK) return TXT("Non démarré : la sonde n'était pas prête","Not started: thermocouple was not ready"); break;
   }
   return TC_status_text(TempA_status);
@@ -546,8 +571,12 @@ void START_Program(){
       return;
     }
   
+  if(!Claim_run(PR_RUNNING)){
+    DBG dbgLog(LOG_ERR,"[PRG] Not starting - update in progress\n");
+    Program_error=PR_ERR_UPDATE;
+    return;
+  }
   DBG dbgLog(LOG_INFO,"[PRG] Starting new program!");
-  Program_run_state=PR_RUNNING;
   Program_start_temp=kiln_temp;
   Energy_Usage=0;
   Program_error=0;
@@ -618,8 +647,8 @@ void Program_Loop(void *parameter)
 
     now = millis();
 
-    // OTA
-    ArduinoOTA.handle();
+    // Updates over the network - never while the kiln is running, they block this loop
+    OTA_loop();
 
     // Interrupts triggered ones per second
     //
