@@ -59,6 +59,25 @@ int main() {
   memset(r, 0, 16); CHECK(tc_decode_max31856(r, TC_TYPE_K).status == TC_NO_RESPONSE);
   memset(r, 0xFF, 16); CHECK(tc_decode_max31856(r, TC_TYPE_K).status == TC_NO_RESPONSE);
 
+  // DS18B20, values from its datasheet
+  uint8_t d[9]; float ds = 0;
+  #define DS(lsb, msb, cfg, b6) d[0] = lsb; d[1] = msb; d[2] = 0x4B; d[3] = 0x46; d[4] = cfg; d[5] = 0xFF; d[6] = b6; d[7] = 0x10; d[8] = ds18b20_crc(d, 8)
+  const uint8_t rom[8] = {0x02, 0x1C, 0xB8, 0x01, 0x00, 0x00, 0x00, 0xA2};    // example of Maxim application note 27
+  CHECK(ds18b20_crc(rom, 8) == 0);
+  DS(0x91, 0x01, 0x7F, 0x0F); CHECK(ds18b20_decode(d, ds) && near(ds, 25.0625));
+  DS(0x5E, 0xFF, 0x7F, 0x02); CHECK(ds18b20_decode(d, ds) && near(ds, -10.125));
+  DS(0x50, 0x05, 0x7F, 0x10); CHECK(ds18b20_decode(d, ds) && near(ds, 85));     // really 85C
+  DS(0x50, 0x05, 0x7F, 0x0C); CHECK(!ds18b20_decode(d, ds));                    // 85C after power-up
+  DS(0x91, 0x01, 0x7F, 0x0F); d[0] ^= 0x04; CHECK(!ds18b20_decode(d, ds));      // one wrong bit
+  memset(d, 0, 9); CHECK(!ds18b20_decode(d, ds));                               // shorted to ground
+  memset(d, 0xFF, 9); CHECK(!ds18b20_decode(d, ds));                            // unplugged while reading
+
+  // Radiator fan, limit 50C
+  CHECK(!ssr_fan_wanted(false, 50, 50, true) && ssr_fan_wanted(false, 50.1f, 50, false));
+  CHECK(ssr_fan_wanted(true, 45.1f, 50, false) && !ssr_fan_wanted(true, 45, 50, true));
+  CHECK(ssr_fan_wanted(false, NAN, 50, true) && !ssr_fan_wanted(true, NAN, 50, false));   // sensor lost
+  CHECK(!ssr_fan_wanted(true, 90, 0, true) && !ssr_fan_wanted(false, NAN, 0, true));      // disabled
+
   // MAX31855 connected, but MAX6675 chosen: it would read half of the temperature. Has to be noticed before 100C
   uint8_t errors = 0, good = 0; double t;
   for (t = 20; t < 1000 && errors <= 5; t += 0.05) {

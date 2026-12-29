@@ -215,6 +215,114 @@ TC_READING r=TC_read(SensorB);
 #endif
 
 
+#ifdef SSR_TEMP_PIN
+/*
+** SSR radiator temperature - one DS18B20 alone on its 1-Wire bus
+**
+** Only the few microseconds that matter are protected from interrupts, one bit at a time (70us at most).
+*/
+#define SSR_TEMP_INTERVAL 5000    // ms between two measurements
+#define SSR_TEMP_CONVERSION 800   // ms, 12 bits conversion takes up to 750
+#define SSR_TEMP_MAX_ERRORS 3     // readouts failed in a row before we stop showing the last temperature
+portMUX_TYPE OW_mux=portMUX_INITIALIZER_UNLOCKED;
+
+// Returns true if a sensor has answered
+//
+boolean OW_reset(){
+const gpio_num_t pin=(gpio_num_t)SSR_TEMP_PIN;
+boolean present;
+
+  gpio_set_level(pin,1);
+  delayMicroseconds(5);
+  if(!gpio_get_level(pin)) return false;    // shorted to ground, or no pull-up
+  gpio_set_level(pin,0);
+  delayMicroseconds(500);
+  portENTER_CRITICAL(&OW_mux);
+  gpio_set_level(pin,1);
+  delayMicroseconds(70);
+  present=!gpio_get_level(pin);
+  portEXIT_CRITICAL(&OW_mux);
+  delayMicroseconds(430);
+  return present;
+}
+
+// Writing 1 is also how a bit is read: the sensor holds the line low to answer 0
+//
+uint8_t OW_bit(uint8_t bit){
+const gpio_num_t pin=(gpio_num_t)SSR_TEMP_PIN;
+uint8_t r=0;
+
+  portENTER_CRITICAL(&OW_mux);
+  gpio_set_level(pin,0);
+  if(bit){
+    delayMicroseconds(3);
+    gpio_set_level(pin,1);
+    delayMicroseconds(9);
+    r=gpio_get_level(pin);
+  }else{
+    delayMicroseconds(65);
+    gpio_set_level(pin,1);
+  }
+  portEXIT_CRITICAL(&OW_mux);
+  delayMicroseconds(bit ? 58 : 5);
+  return r;
+}
+
+uint8_t OW_byte(uint8_t v){
+uint8_t r=0;
+  for(uint8_t b=0;b<8;b++) r|=OW_bit((v>>b)&1)<<b;
+  return r;
+}
+
+// Called every second. Never waits for the conversion: starts it, and reads the result on a later call. Reading takes about 8ms
+//
+void Update_SSR_temp(){
+static unsigned long started=0;
+static boolean converting=false;
+static uint8_t errors=SSR_TEMP_MAX_ERRORS;
+uint8_t d[9];
+float t;
+
+  if(!converting){
+    if(started && millis()-started<SSR_TEMP_INTERVAL) return;
+    started=millis();
+    converting=true;
+    if(OW_reset()){
+      OW_byte(0xCC);    // whoever is on the bus
+      OW_byte(0x44);    // measure
+    }
+    return;
+  }
+  if(millis()-started<SSR_TEMP_CONVERSION) return;
+  converting=false;
+  if(OW_reset()){
+    OW_byte(0xCC);
+    OW_byte(0xBE);      // read scratchpad
+    for(uint8_t a=0;a<9;a++) d[a]=OW_byte(0xFF);
+    if(ds18b20_decode(d,t)){
+      ssr_temp=t;
+      ssr_temp_seen=true;
+      errors=0;
+      return;
+    }
+  }
+  if(errors<SSR_TEMP_MAX_ERRORS && ++errors==SSR_TEMP_MAX_ERRORS){
+    ssr_temp=NAN;
+    DBG dbgLog(LOG_ERR,"[ADDONS] SSR radiator sensor (DS18B20) does not answer\n");
+  }
+}
+#endif
+
+#ifdef SSR_FAN_PIN
+void Control_SSR_fan(){
+boolean on=ssr_fan_wanted(ssr_fan, ssr_temp, Prefs[PRF_SSR_FAN_TEMP].value.uint16, Program_active());
+  if(on!=ssr_fan) DBG dbgLog(LOG_INFO,"[ADDONS] SSR radiator fan %s at %.1fC\n",on ? "on" : "off",ssr_temp);
+  ssr_fan=on;
+  digitalWrite(SSR_FAN_PIN, on ? HIGH : LOW);
+}
+#endif
+
+
 // Measure current power usage - to be expanded
 //
 void Read_Energy_INPUT(){
@@ -286,6 +394,10 @@ void Setup_Relays(){
   pinMode(EMR_RELAY_PIN, OUTPUT);
   digitalWrite(ALARM_PIN, LOW);
   pinMode(ALARM_PIN, OUTPUT);
+#ifdef SSR_FAN_PIN
+  digitalWrite(SSR_FAN_PIN, LOW);
+  pinMode(SSR_FAN_PIN, OUTPUT);
+#endif
   SSR_On=false;
 }
 
@@ -296,6 +408,10 @@ void Setup_Addons(){
 #ifdef MAXCS2
   digitalWrite(MAXCS2, HIGH);
   pinMode(MAXCS2, OUTPUT);
+#endif
+#ifdef SSR_TEMP_PIN
+  pinMode(SSR_TEMP_PIN, OUTPUT_OPEN_DRAIN | PULLUP);  // internal pull-up is too weak for the sensor, it only avoids a floating line
+  gpio_set_level((gpio_num_t)SSR_TEMP_PIN, 1);
 #endif
   ESP32_SPI->begin(TC_CLK, TC_MISO, TC_MOSI, -1);
   gpio_pulldown_en((gpio_num_t)TC_MISO);    // missing module reads as zeros, and not as noise

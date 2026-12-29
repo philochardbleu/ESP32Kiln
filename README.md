@@ -32,6 +32,7 @@ Kind of optional, but recommended:
 Optional:
 - DC/AC secondary relay - like SLA-05VDC-SL-C (240V/30A) mechanical relay
 - Additional MAX31855 board with K-type thermocouple for housing temperature measuring
+- DS18B20 on the radiator of the SSR, to follow its temperature
 - Coil power meter - 30A/1V. This is contact less power meter that generates small current when energy flows inside it's coil. Mine already had burden resistor - so on output it produces -1V to 1V, proportionally it's coil rated for 30A. We just need to measure it to know how much juice flows to the heater.
 - Perhaps a kiln :)
 
@@ -128,6 +129,29 @@ These are limits of the electronics, your thermocouple itself may stand less. `M
 
 Optional second module for housing temperature (always type K) shares the same wires, with CS on 15: uncomment `MAXCS2` and set `MAXCS2_MODULE` in ESP32Kiln.h.
 
+**SSR radiator temperature (optional)**
+
+One DS18B20, attached to the radiator of the SSR. Its temperature is shown on the main LCD screen and sent over MQTT (`ssr_temp`) every few seconds. The firmware raises no alarm and never stops a firing because of it, that is left to Home Assistant. It only starts a fan, see below.
+
+ESP32	| DS18B20
+--------|---------
++3.3V	| VDD
+GND	| GND
+22	| DQ (data)
+
+Put a 4,7k resistor between DQ and 3,3V. The sensor needs all three wires (parasite power is not supported) and has to be alone on its pin. Its case is not mains insulation: the radiator must be earthed. GPIO 22 was also the optional second SSR: to use that one, move or comment out `SSR_TEMP_PIN` in ESP32Kiln.h.
+
+**SSR radiator fan (optional)**
+
+GPIO 33 goes HIGH when the radiator is over `SSR_Fan_Temperature` (preferences, 50°C by default, 0 = never), and LOW again 5°C lower. If the DS18B20 does not answer, the fan runs during the whole firing. The state is sent over MQTT (`ssr_fan`), and the temperature turns green on the LCD while the fan runs.
+
+A GPIO can't feed a fan: use a logic level N-MOSFET (or a MOSFET module that accepts 3,3V) between the fan and GND, 10k from gate to GND so the fan stays off while the ESP32 starts, and a flyback diode across the fan. GPIO 33 is also the pin of the optional power meter: to use both, change `SSR_FAN_PIN` in ESP32Kiln.h.
+
+ESP32	| MOSFET
+--------|---------
+33	| gate / SIG
+GND	| source / GND
+
 **Relays**
 
 ESP32	| SSR
@@ -145,7 +169,7 @@ EMR is closed only while a program (or PID tuning) is running. It opens at the e
 
 (*) Do not connect 5V from ESP - use external source. This can be any 5V-48V power supply with around 1W power.
 
-(**) For additional SSR relay (works simultaneously with first one) use PIN 22 - see documentation for explanation
+(**) For additional SSR relay (works simultaneously with first one) use PIN 22, if it's not taken by the radiator sensor - see documentation for explanation
 
 **Power meter**
 

@@ -545,6 +545,10 @@ uint32_t color;
   LCD_text(TXT("Consigne","Set point"),16,212,F_SMALL,C_MUTED);
   LCD_text(driving ? LCD_temp(set_temp)+" °C" : String("—"),108,211,F_MEDIUM,C_SET);
 
+#ifdef SSR_TEMP_PIN
+  if(ssr_temp_seen) LCD_text(String("SSR ")+LCD_temp(ssr_temp)+" °C",SCREEN_W-16,212,F_SMALL,ssr_fan ? C_OK : C_MUTED,lgfx::middle_right);
+#endif
+
   // Step, and housing or sensor board temperature
   if(active && Program_run_step>=0 && Program_run_step<Program_run_size){
     String target=String(Program_run[Program_run_step].temp)+" °C";

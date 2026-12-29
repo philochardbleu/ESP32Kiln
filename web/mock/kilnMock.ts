@@ -74,6 +74,7 @@ const DEFAULT_PREFS: Record<string, string | number> = {
   MAX31855_Error_Grace_Count: 5,
   Thermocouple_Module: 2,
   Thermocouple_Type: 3,
+  SSR_Fan_Temperature: 50,
   DBG_Serial: 1,
   DBG_Syslog: 0,
   DBG_Syslog_Srv: "",

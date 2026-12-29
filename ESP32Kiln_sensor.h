@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <ctype.h>
 #include <string.h>
+#include <math.h>
 
 // Thermocouple_Module preference
 typedef enum {
@@ -147,6 +148,40 @@ inline TC_READING tc_decode_max31856(const uint8_t *regs, uint8_t type) {
   int32_t t = (int32_t)(((uint32_t)regs[0x0C] << 24) | ((uint32_t)regs[0x0D] << 16) | ((uint32_t)regs[0x0E] << 8)) >> 13;  // 19 bits, signed
   int32_t c = (int16_t)(((uint16_t)regs[0x0A] << 8) | regs[0x0B]) >> 2;  // 14 bits, signed
   return tc_result(TC_OK, t * 0.0078125, c * 0.015625);
+}
+
+
+/*
+** DS18B20 (1-Wire)
+*/
+// Dallas CRC8 - gives 0 when calculated over the data together with its CRC byte
+inline uint8_t ds18b20_crc(const uint8_t *d, uint8_t len) {
+  uint8_t crc = 0;
+  while (len--) {
+    crc ^= *d++;
+    for (uint8_t b = 0; b < 8; b++) crc = (crc & 1) ? (crc >> 1) ^ 0x8C : crc >> 1;
+  }
+  return crc;
+}
+
+// d - all 9 bytes of the scratchpad. Returns false if they can't be trusted
+inline bool ds18b20_decode(const uint8_t *d, float &temp) {
+  if (ds18b20_crc(d, 9)) return false;
+  if ((d[4] & 0x9F) != 0x1F) return false;    // fixed bits of the configuration - data line shorted to ground passes the CRC
+  int16_t raw = (int16_t)(((uint16_t)d[1] << 8) | d[0]);
+  if (raw == 0x0550 && d[6] == 0x0C) return false;    // 85C from power-up: sensor was restarted and did not measure yet
+  if (raw < -55 * 16 || raw > 125 * 16) return false;
+  temp = raw / 16.0f;
+  return true;
+}
+
+#define SSR_FAN_HYSTERESIS 5    // fan stops that much (C) below the limit
+
+// Should the radiator fan run? on - is it running now, firing - can the SSR be heating
+inline bool ssr_fan_wanted(bool on, float temp, uint16_t limit, bool firing) {
+  if (!limit) return false;
+  if (temp != temp) return firing;    // NAN: sensor does not answer - cool blindly as long as the SSR can heat up
+  return on ? temp > (float)limit - SSR_FAN_HYSTERESIS : temp > limit;
 }
 
 

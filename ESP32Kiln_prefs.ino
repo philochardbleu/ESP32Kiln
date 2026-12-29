@@ -281,6 +281,10 @@ char tmp[30];
         Prefs[PRF_TC_TYPE].type=UINT8;
         Prefs[PRF_TC_TYPE].value.uint8=TC_TYPE_K;
         break;
+      case PRF_SSR_FAN_TEMP:
+        Prefs[PRF_SSR_FAN_TEMP].type=UINT16;
+        Prefs[PRF_SSR_FAN_TEMP].value.uint16=50;
+        break;
 
       case PRF_DBG_SERIAL:
         Prefs[PRF_DBG_SERIAL].type=UINT8;

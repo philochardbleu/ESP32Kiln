@@ -80,6 +80,9 @@ const MQTT_ENTITY MQTT_Entities[] = {
 #ifdef MAXCS2
   {"sensor","case_temp","Température boîtier",MQTT_TEMPERATURE},
 #endif
+#ifdef SSR_TEMP_PIN
+  {"sensor","ssr_temp","Température radiateur SSR","\"dev_cla\":\"temperature\",\"stat_cla\":\"measurement\",\"unit_of_meas\":\"°C\",\"sug_dsp_prc\":1"},
+#endif
   {"sensor","heat_pct","Puissance de chauffe","\"stat_cla\":\"measurement\",\"unit_of_meas\":\"%\",\"sug_dsp_prc\":0,\"ic\":\"mdi:radiator\""},
   {"sensor","ramp","Vitesse de montée","\"stat_cla\":\"measurement\",\"unit_of_meas\":\"°C/h\",\"sug_dsp_prc\":0,\"ic\":\"mdi:slope-uphill\""},
   {"sensor","state","État","\"dev_cla\":\"enum\",\"ops\":[\"Aucun programme\",\"Prêt\",\"En cours\",\"En pause\",\"Interrompu\",\"Terminé\",\"En attente\",\"Réglage PID\"],\"ic\":\"mdi:kettle-steam\""},
@@ -100,6 +103,9 @@ const MQTT_ENTITY MQTT_Entities[] = {
   {"binary_sensor","sensor_problem","Problème de sonde","\"dev_cla\":\"problem\""},
   {"binary_sensor","alarm","Alarme","\"ic\":\"mdi:bell-ring\""},
   {"binary_sensor","emr","Contacteur de sécurité","\"dev_cla\":\"power\""},
+#ifdef SSR_FAN_PIN
+  {"binary_sensor","ssr_fan","Ventilateur radiateur SSR","\"dev_cla\":\"running\",\"ic\":\"mdi:fan\""},
+#endif
   {"sensor","rssi","Signal WiFi","\"dev_cla\":\"signal_strength\",\"stat_cla\":\"measurement\",\"unit_of_meas\":\"dBm\",\"ent_cat\":\"diagnostic\""},
   {"sensor","ip","Adresse IP","\"ent_cat\":\"diagnostic\",\"ic\":\"mdi:ip-network\""},
   {"sensor","heap","Mémoire libre","\"dev_cla\":\"data_size\",\"stat_cla\":\"measurement\",\"unit_of_meas\":\"kB\",\"ent_cat\":\"diagnostic\""},
@@ -127,13 +133,13 @@ struct MQTT_CONFIG {
 
 struct MQTT_SNAPSHOT {
   unsigned long taken;      // millis() of the snapshot, 0 - never
-  double kiln, set, internal, housing, heat, energy;
+  double kiln, set, internal, housing, ssr, heat, energy;
   float incr;
   int step;
   uint8_t steps, error;
   uint16_t power;
   PROGRAM_RUN_STATE state;
-  bool alarm, emr, sensor_ok;
+  bool alarm, emr, sensor_ok, fan;
   time_t start, end;
   char program[MAX_PROGNAME+1];
   char description[81];
@@ -228,6 +234,8 @@ uint8_t cmd=MQTT_pending_cmd.exchange(MQTT_CMD_NONE);
   s.set=set_temp;
   s.internal=int_temp;
   s.housing=case_temp;
+  s.ssr=ssr_temp;
+  s.fan=ssr_fan;
   s.heat=constrain(pid_out*PID_WINDOW_DIVIDER*100/Prefs[PRF_PID_WINDOW].value.uint16,0.0,100.0);
   s.energy=Energy_Usage;
   s.power=Energy_Wattage;
@@ -321,6 +329,9 @@ char error[24];
 #ifdef MAXCS2
   mqtt_add_number("case_temp",s.housing);
 #endif
+#ifdef SSR_TEMP_PIN
+  mqtt_add_number("ssr_temp",s.ssr);    // null - sensor missing or not answering
+#endif
   mqtt_add_number("heat_pct",s.heat);
   mqtt_add_number("ramp",s.state==PR_RUNNING ? s.incr*3600 : 0);    // temp_incr is in C per second
   mqtt_add_text("state",MQTT_State_Names[s.state]);
@@ -343,6 +354,9 @@ char error[24];
 #endif
   mqtt_add("\"sensor_problem\":\"%s\",",s.sensor_ok ? "OFF" : "ON");
   mqtt_add("\"problem\":\"%s\",\"alarm\":\"%s\",\"emr\":\"%s\",",(s.error || s.state==PR_ABORTED) ? "ON" : "OFF",s.alarm ? "ON" : "OFF",s.emr ? "ON" : "OFF");
+#ifdef SSR_FAN_PIN
+  mqtt_add("\"ssr_fan\":\"%s\",",s.fan ? "ON" : "OFF");
+#endif
   mqtt_add("\"rssi\":%d,\"ip\":\"%s\",\"heap\":%lu}",(int)WiFi.RSSI(),WiFi.localIP().toString().c_str(),(unsigned long)(ESP.getFreeHeap()/1024));
 
   return MQTT_client.publish(MQTT_state_topic,0,true,MQTT_buffer)>0;
