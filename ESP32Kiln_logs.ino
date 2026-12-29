@@ -111,6 +111,13 @@ char str[33];
 
 #define LOG_FREE_SPACE (100*1024)   // enough for the logs of a 24h program
 
+// SPIFFS refuses to write well before the total it announces: only about 75% can be used
+//
+boolean Logs_need_space(){
+  return SPIFFS.usedBytes()+LOG_FREE_SPACE > SPIFFS.totalBytes()/4*3;
+}
+
+
 // Function cleans logs on SPIFFS: over "LOG_Files_Limit" files, or, oldest first, when there is no place left for the next program
 // The two newest files (last program) are always kept
 //
@@ -119,7 +126,7 @@ char fname[MAX_FILENAME];
 
   for(int a=Logs_DIR_size-1; a>=0; a--){
     boolean over=a>=Prefs[PRF_LOG_LIMIT].value.uint16;
-    if(!over && (a<2 || SPIFFS.totalBytes()>=SPIFFS.usedBytes()+LOG_FREE_SPACE)) break;
+    if(!over && (a<2 || !Logs_need_space())) break;
     snprintf(fname,sizeof(fname),"%s/%s",LOG_Directory,Logs_DIR[a].filename);
     if(!SPIFFS.exists(fname)) continue;   // already deleted since the list was loaded
     DBG dbgLog(LOG_INFO,"[LOG] Deleting file:%s\n",fname);

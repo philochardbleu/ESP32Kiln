@@ -8,26 +8,33 @@
 #define PROGRAMS_COPIED "/etc/programs.ok"    // default programs were copied once: do not bring back the deleted ones
 
 
+// Was a file completely written? Only its size once closed tells it: File does not report a full disk
+//
+boolean File_has_size(const char *path, size_t size){
+  if(!SPIFFS.exists(path)) return false;
+  File f=SPIFFS.open(path,"r");
+  boolean ok=f && f.size()==size;
+  if(f) f.close();
+  return ok;
+}
+
+
 // Copy a file from the web partition to the same place for the user, never over an existing one
 //
 boolean Copy_default_file(const char *path){
 uint8_t buf[256];
-size_t len,done=0;
+size_t len,size;
 File src,dst;
 
   if(SPIFFS.exists(path)) return true;
   if(!Web_part.exists(path) || !(src=Web_part.open(path,"r"))) return false;
   if(!(dst=SPIFFS.open(STORAGE_TMP,"w"))) return false;
-  while((len=src.read(buf,sizeof(buf)))>0){
-    if(dst.write(buf,len)!=len) break;
-    done+=len;
-  }
-  dst.flush();
-  boolean ok=(done==src.size()) && !dst.getWriteError();
+  size=src.size();
+  while((len=src.read(buf,sizeof(buf)))>0) if(dst.write(buf,len)!=len) break;
   dst.close();
   src.close();
   // The file gets its name only when complete, so a power cut can't leave half of it
-  ok=ok && SPIFFS.rename(STORAGE_TMP,path);
+  boolean ok=File_has_size(STORAGE_TMP,size) && SPIFFS.rename(STORAGE_TMP,path);
   if(!ok) SPIFFS.remove(STORAGE_TMP);
   DBG dbgLog(ok ? LOG_INFO : LOG_ERR,"[FS] Default file %s: %s\n",path,ok ? "copied" : "NOT copied");
   return ok;

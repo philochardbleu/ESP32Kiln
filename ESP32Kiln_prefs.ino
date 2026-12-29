@@ -59,29 +59,27 @@ boolean Change_prefs_value(String item, String value){
 //
 boolean Save_prefs(){
 File prf;
+String text;
+char num[24];
 boolean ok=false;
 
-  DBG dbgLog(LOG_INFO,"[PREFS] Writing prefs to file");
+  DBG dbgLog(LOG_INFO,"[PREFS] Writing prefs to file\n");
+  for(uint16_t a=1; a<PRF_end; a++){
+    const char *val=num;
+    if(Prefs[a].type==STRING) val=Prefs[a].value.str;
+    else if(Prefs[a].type==UINT8) snprintf(num,sizeof(num),"%d",Prefs[a].value.uint8);
+    else if(Prefs[a].type==UINT16) snprintf(num,sizeof(num),"%d",Prefs[a].value.uint16);
+    else if(Prefs[a].type==INT16) snprintf(num,sizeof(num),"%d",Prefs[a].value.int16);
+    else if(Prefs[a].type==INT32) snprintf(num,sizeof(num),"%d",(int)Prefs[a].value.int32);
+    else if(Prefs[a].type==VFLOAT) snprintf(num,sizeof(num),"%.2f",Prefs[a].value.vfloat);
+    else continue;
+    text+=String(PrefsName[a])+" = "+val+"\n";
+  }
+
   if(prf=SPIFFS.open(PREFS_FILE_NEW,"w")){
-    for(uint16_t a=1; a<PRF_end; a++){
-      if(Prefs[a].type==STRING){
-        prf.printf("%s = %s\n",PrefsName[a],Prefs[a].value.str);
-      }else if(Prefs[a].type==UINT8){
-        prf.printf("%s = %d\n",PrefsName[a],Prefs[a].value.uint8);
-      }else if(Prefs[a].type==UINT16){
-        prf.printf("%s = %d\n",PrefsName[a],Prefs[a].value.uint16);
-      }else if(Prefs[a].type==INT16){
-        prf.printf("%s = %d\n",PrefsName[a],Prefs[a].value.int16);
-      }else if(Prefs[a].type==INT32){
-        prf.printf("%s = %d\n",PrefsName[a],Prefs[a].value.int32);
-      }else if(Prefs[a].type==VFLOAT){
-        prf.printf("%s = %.2f\n",PrefsName[a],Prefs[a].value.vfloat);
-      }
-    }
-    prf.flush();
-    ok=!prf.getWriteError();
+    prf.print(text);
     prf.close();
-    if(ok){
+    if(File_has_size(PREFS_FILE_NEW,text.length())){
       SPIFFS.remove(PREFS_FILE);    // SPIFFS can't rename over an existing file. Power cut here: see Setup_storage()
       ok=SPIFFS.rename(PREFS_FILE_NEW,PREFS_FILE);
     }else SPIFFS.remove(PREFS_FILE_NEW);

@@ -267,7 +267,7 @@ Program, over USB or network | kept
 Tools->Erase All Flash Before Sketch Upload, or "Erase Flash" in a flashing tool | erased
 Data image of version 2.1 or older (832 KB) sent over USB | erased: do not use it any more
 
-The oldest logs are deleted when less than 100 KB are free, so that the next program can be recorded.
+About 300 KB can really be used for your files. The oldest logs are deleted to always keep 100 KB for those of the next program.
 
 ## Updates over the network
 
