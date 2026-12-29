@@ -91,16 +91,12 @@ PID KilnPID(&kiln_temp, &pid_out, &set_temp, 0, 0, 0, P_ON_E, DIRECT);
 typedef enum {
   SCR_MAIN_VIEW,      // group of main screens showing running program
   SCR_MENU,           // menu
-  SCR_PROGRAM_LIST,   // list of all programs
-  SCR_PROGRAM_SHOW,   // showing program content
-  SCR_PROGRAM_DELETE, // deleting program
-  SCR_PROGRAM_FULL,   // step by step program display
+  SCR_START,          // choice of the program, after boot or from the menu
+  SCR_PROGRAM,        // selected program step by step, use or delete it
   SCR_QUICK_PROGRAM,  // set manually desire, single program step
-  SCR_OTHER,          // some other screens like about that are stateless
-  SCR_PID,            // PID tuning screen
-  SCR_RESTART,        // restart confirmation
-  SCR_START,          // choice of the program, after boot
-  SCR_COMMAND,        // confirmation before starting or aborting a program
+  SCR_INFO,           // information and WiFi reconnection
+  SCR_CONFIRM,        // No/Yes question, the same for everything
+  SCR_OTHER,          // messages, a press goes to the menu
   SCR_SETTINGS        // thermocouple and fan settings, in the menu too, opened by holding the button for 5 seconds
 } LCD_State_enum;
 
@@ -114,10 +110,10 @@ typedef enum { // different main screens
 typedef enum { // menu positions
   M_SCR_MAIN_VIEW,
   M_LIST_PROGRAMS,
+  M_PROGRAM,
   M_QUICK_PROGRAM,
   M_INFORMATIONS,
   M_PREFERENCES,
-  M_CONNECT_WIFI,
   M_PID,
   M_RESTART,
   M_END
@@ -135,18 +131,8 @@ LCD_SCR_MENU_Item_enum LCD_Menu=M_SCR_MAIN_VIEW; // menu items
 #define TXT(fr,en) en
 #endif
 
-const char *Menu_Names[] = {TXT("Accueil","Home"), TXT("Programmes","Programs"), TXT("Programme rapide","Quick program"), TXT("Informations","Information"), TXT("Paramètres","Settings"), TXT("Reconnecter le WiFi","Reconnect WiFi"), TXT("Auto-réglage PID","PID auto-tune"), TXT("Redémarrer","Restart")};
+const char *Menu_Names[] = {TXT("Accueil","Home"), TXT("Programmes","Programs"), TXT("Étapes du programme","Program steps"), TXT("Programme rapide","Quick program"), TXT("Informations","Information"), TXT("Paramètres","Settings"), TXT("Auto-réglage PID","PID auto-tune"), TXT("Redémarrer","Restart")};
 
-typedef enum { // program menu positions
-  P_EXIT,
-  P_SHOW,
-  P_LOAD,
-  P_DELETE,
-  P_end
-} LCD_PSCR_MENU_Item_enum;
-
-const char *Prog_Menu_Names[] = {TXT("Retour","Exit"),TXT("Détail","Show"),TXT("Charger","Load"),TXT("Effacer","Delete")};
-const uint8_t Prog_Menu_Size=4;
 
 /*
 ** ST7796S LCD, 3.5" 320x480, 4-wire SPI (VSPI), used vertically
@@ -439,7 +425,7 @@ volatile WS_COMMAND ws_pending_cmd = WS_CMD_NONE;
 **
 */
 void load_msg(const char *msg);
-void LCD_Display_program_summary(int dir=0,byte load_prg=0);
+void Restart_ESP();
 void LCD_Display_quick_program(int dir=0,byte pos=0);
 
 uint8_t Cleanup_program(uint8_t err=0);

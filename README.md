@@ -84,7 +84,7 @@ not connected | 9 - SDA-O
 
 The screen is used vertically (320x480). If it is upside down, set `LCD_ROTATION` to 2 in ESP32Kiln.h.
 
-After boot, the screen offers the last started program. Turn to choose another one, press for OK, then press again to start the firing.
+After boot, the screen offers the last started program. Turn to choose another one, press for OK, then press again to start the firing. "Étapes du programme" in the menu shows the selected program step by step and can delete it.
 
 The "Paramètres" page of the menu sets the thermocouple, its module, and the radiator temperatures that start and stop the fan. Holding the encoder button for 5 seconds opens it from any screen. It is not available while the kiln is running. All other preferences are on the web page.
 
