@@ -78,6 +78,7 @@ typedef enum {
   SCR_OTHER,          // some other screens like about that are stateless
   SCR_PID,            // PID tuning screen
   SCR_RESTART,        // restart confirmation
+  SCR_COMMAND,        // confirmation before starting or aborting a program
   SCR_SETTINGS        // thermocouple settings, opened by holding the button for 5 seconds
 } LCD_State_enum;
 
