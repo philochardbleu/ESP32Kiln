@@ -389,6 +389,45 @@ int top=max(start_temp,50),step,tstep;
 **
 */
 
+void LCD_display_mainv3(int dir, byte ctrl);   // defined below
+
+// Ask before starting or aborting a program. Called with a command (WS_CMD_START or WS_CMD_ABORT) to open, then with the encoder turn/press
+//
+void LCD_Display_command(int dir=0, boolean pressed=0, uint8_t new_cmd=WS_CMD_NONE){
+LCD_Lock lock;
+static boolean yes=false;
+static uint8_t cmd=WS_CMD_NONE;
+
+  LCD_State=SCR_COMMAND;
+  if(new_cmd!=WS_CMD_NONE){
+    cmd=new_cmd;
+    yes=false;
+  }
+  if(pressed){
+    if(yes){
+      ws_pending_cmd=(WS_COMMAND)cmd;     // the program task checks that the command is still possible
+      vTaskDelay(50 / portTICK_PERIOD_MS);
+      LCD_Main=MAIN_VIEW1;
+      LCD_display_main_view();
+    }else LCD_display_mainv3(0,1);  // back to the buttons, with the same one selected
+    return;
+  }
+  if(dir) yes=(dir>0);
+  String name=LCD_program_title(Program_run_name);
+  if(cmd==WS_CMD_START){
+    int max_t=0;
+    long total=0;
+    for(int a=0;a<Program_run_size;a++){
+      if(Program_run[a].temp>max_t) max_t=Program_run[a].temp;
+      total+=(Program_run[a].togo+Program_run[a].dwell)*60L;
+    }
+    LCD_confirm(TXT("Démarrer","Start"),String(TXT("Démarrer la cuisson ","Start program "))+name+" ?",
+                String(TXT("Température maximale : ","Maximum temperature: "))+max_t+" °C. "+TXT("Durée : ","Duration: ")+LCD_duration(total)+".",yes);
+  }else LCD_confirm(TXT("Abandonner","Abort"),String(TXT("Abandonner la cuisson ","Abort program "))+name+" ?",
+                TXT("La chauffe sera coupée. La cuisson ne pourra pas être reprise.","Heating will be cut. The firing can't be resumed."),yes);
+}
+
+
 // Third Home - operations (start,pause,stop)
 // ctrl: 0 = just entered, 1 = encoder turned (or refresh if dir==0), 2 = encoder pressed
 //
@@ -419,10 +458,12 @@ boolean enabled[5];
 
   if(ctrl==2){
     // The program task executes these, like the commands coming from the web page
-    if(what==0) ws_pending_cmd=WS_CMD_START;
-    else if(what==1) ws_pending_cmd=(Program_run_state==PR_PAUSED) ? WS_CMD_RESUME : WS_CMD_PAUSE;
+    if(what==0 || what==4){
+      LCD_Display_command(0,0,what==0 ? WS_CMD_START : WS_CMD_ABORT);
+      return;
+    }
+    if(what==1) ws_pending_cmd=(Program_run_state==PR_PAUSED) ? WS_CMD_RESUME : WS_CMD_PAUSE;
     else if(what==3) ws_pending_cmd=WS_CMD_STOP;
-    else if(what==4) ws_pending_cmd=WS_CMD_ABORT;
     vTaskDelay(50 / portTICK_PERIOD_MS);
     LCD_Main=MAIN_VIEW1;
     LCD_display_main_view();
