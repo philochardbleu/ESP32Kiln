@@ -10,7 +10,7 @@ Unreleased
 - fixed: possible restart during a firing if the clock was set by NTP after the start
 - version and origin of the firmware are on the start screen instead of an About screen
 - 11 screens instead of 21: programs are chosen on the start screen, steps and deletion share a page, one No/Yes screen for every confirmation, WiFi reconnection is on the information page
-- brighter colours, selection with a colour gradient
+- new colours on a light background, selection with a colour gradient
 - small screen number next to the WiFi signal, the same as in the manual
 - after boot, the LCD offers the last started program: one press on OK opens the main screen, the next press starts it
 - thermocouple type and module can be chosen on the LCD: hold the button for 5 seconds

@@ -45,23 +45,23 @@ struct LCD_Lock {
   ~LCD_Lock(){ if(LCD_mutex) xSemaphoreGiveRecursive(LCD_mutex); }
 };
 
-// Colours (RGB888)
-#define C_BG      0x0B0920u
-#define C_PANEL   0x29226Au
-#define C_LINE    0x4A4190u
-#define C_OFF     0x6F67ABu   // disabled button
-#define C_TEXT    0xFFFFFFu
-#define C_MUTED   0xBDB6F0u
-#define C_HEAT    0xFF8A00u   // measured temperature
-#define C_SET     0x00E0FFu   // set temperature, program curve
-#define C_OK      0x2BF58Au
-#define C_WARN    0xFFE500u
-#define C_ERROR   0xFF4D5Eu
+// Colours (RGB888), chosen by the owner of the kiln
+#define C_BG      0xFAFAFAu
+#define C_PANEL   0xEAFBEFu
+#define C_LINE    0x02000Au
+#define C_OFF     0x8B87A6u   // disabled button
+#define C_TEXT    0x17123Au
+#define C_MUTED   0x554E85u
+#define C_HEAT    0xB04040u   // measured temperature
+#define C_SET     0x0068C9u   // set temperature, program curve
+#define C_OK      0x089CBAu
+#define C_WARN    0xAD7800u
+#define C_ERROR   0xE0243Fu
 // Colour gradients, left to right
-#define C_SEL_A   0x7A2BFFu   // selection
-#define C_SEL_B   0xEE1C8Fu
-#define C_HEAD_A  0x2B1480u   // top bar
-#define C_HEAD_B  0x7A1590u
+#define C_SEL_A   0xD1C4F3u   // selection
+#define C_SEL_B   0x9ED0FFu
+#define C_HEAD_A  0xEBE5FFu   // top bar
+#define C_HEAD_B  0xD9FFD1u
 
 // Fonts
 enum { F_SMALL, F_MEDIUM, F_LARGE, F_HUGE, F_COUNT };
@@ -241,7 +241,7 @@ void LCD_selection(int x, int y, int w, int h, int r=8){
 //
 void LCD_header(uint8_t num, const String &title){
 time_t t=time(NULL);
-uint32_t wifi=C_LINE;
+uint32_t wifi=C_OFF;
 int x=SCREEN_W-84,y=26;
 
   lcd->fillScreen(C_BG);
@@ -686,8 +686,8 @@ uint32_t color;
     float heat=driving ? pid_out/Prefs[PRF_PID_WINDOW].value.uint16*100*PID_WINDOW_DIVIDER : 0;
     heat=constrain(heat,0.0f,100.0f);
     LCD_card(TXT("Chauffe","Heating"),String((int)lround(heat))+" %",12,y1,cw,heat>0 ? C_HEAT : C_TEXT);
-    lcd->fillRect(90,y1+40,54,6,C_LINE);
-    lcd->fillRect(90,y1+40,(int)(54*heat/100),6,C_HEAT);
+    lcd->drawRect(89,y1+38,56,10,C_LINE);
+    lcd->fillRect(90,y1+39,(int)(54*heat/100),8,C_HEAT);
   }
   if(Program_run_size){
     long planned=0;
@@ -1075,7 +1075,7 @@ void LCD_hold_progress(int percent){
 LCD_Lock lock;
   lcd->fillRect(0,SCREEN_H-50,SCREEN_W,50,C_PANEL);
   LCD_text(TXT("Maintenez : paramètres","Keep holding: settings"),SCREEN_W/2,SCREEN_H-31,F_SMALL,C_TEXT,lgfx::middle_center);
-  lcd->fillRect(12,SCREEN_H-14,SCREEN_W-24,6,C_LINE);
+  lcd->drawRect(11,SCREEN_H-15,SCREEN_W-22,8,C_LINE);
   lcd->fillRect(12,SCREEN_H-14,(SCREEN_W-24)*min(percent,100)/100,6,C_SEL_B);
   LCD_send();
 }
