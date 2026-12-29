@@ -1,6 +1,6 @@
 
 #include <PID_v1.h>
-#include <PID_AutoTune_v0.h> // https://github.com/t0mpr1c3/Arduino-PID-AutoTune-Library
+#include "ESP32Kiln_autotune.h" // part of the sketch, no library to install
 
 #define DEFAULT_TEMP_RISE_AFTER_OFF 30.0
 #define CONTROL_HYSTERISIS .01
@@ -15,7 +15,7 @@ float _calP = .5 / DEFAULT_TEMP_RISE_AFTER_OFF;
 float _calI = 4 / DEFAULT_TEMP_RISE_AFTER_OFF;
 float _calD = 5.0 / DEFAULT_TEMP_RISE_AFTER_OFF;
 
-PID_ATune aTune(&kiln_temp, &pid_out, &set_temp, &now, DIRECT);
+KilnATune aTune(&kiln_temp, &pid_out, &set_temp, &now, DIRECT);
 
 void CalibrateInit()
 {

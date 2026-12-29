@@ -226,8 +226,9 @@ Library | Version | Remark
 [espMqttClient](https://github.com/bertmelis/espMqttClient/releases/tag/v1.7.3) | 1.7.3 | MQTT
 [PID](https://github.com/br3ttb/Arduino-PID-Library/releases/tag/v1.2.0) | 1.2.0 | by Brett Beauregard
 [Syslog](https://github.com/arcao/Syslog/releases/tag/v2.0.1) | 2.0.1 | by Martin Sloup
-[PID AutoTune](https://github.com/tom131313/Arduino-PID-AutoTune-Library) | no version | copy only its `PID_AutoTune_v0` folder into the Arduino `libraries` folder; the br3ttb and t0mpr1c3 variants do not compile here
 [EmonLib](https://github.com/openenergymonitor/EmonLib) | | only with a power meter
+
+PID AutoTune is not in this list: it is part of the sketch (`ESP32Kiln_autotune.h` and `.cpp`). A `PID_AutoTune_v0` library already installed can stay, it is not used.
 
 - Install the tool that uploads the `data` folder: [arduino-spiffs-upload](https://github.com/espx-cz/arduino-spiffs-upload) for Arduino IDE 2, or the [ESP32FS plugin](https://github.com/me-no-dev/arduino-esp32fs-plugin) for Arduino IDE 1.8 (drop it to "/home/username/Arduino/tools").
 - For production use, disable serial debug in PIDKiln.ino - set it on false (''#define DEBUG false'')

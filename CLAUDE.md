@@ -19,7 +19,6 @@ This is an **Arduino IDE sketch** — there is no Makefile or CLI build system.
 **Required libraries** (not all in Library Manager — install manually):
 - [ESPAsyncWebServer](https://github.com/ESP32Async/ESPAsyncWebServer) + [AsyncTCP](https://github.com/ESP32Async/AsyncTCP)
 - [PID_v1](https://github.com/br3ttb/Arduino-PID-Library/)
-- [PID_AutoTune_v0](https://github.com/tom131313/Arduino-PID-AutoTune-Library) — this variant only (5-argument constructor); copy its `PID_AutoTune_v0` folder
 - [LovyanGFX](https://github.com/lovyan03/LovyanGFX) (LCD driver, tested with 1.3.2)
 - [Syslog](https://github.com/arcao/Syslog)
 - [espMqttClient](https://github.com/bertmelis/espMqttClient) (MQTT, Home Assistant)
@@ -48,6 +47,7 @@ All `.ino` files compile as a **single Arduino sketch**. `ESP32Kiln.h` is the sh
 | [ESP32Kiln_logs.ino](ESP32Kiln_logs.ino) | CSV log file creation, rotation, index generation |
 | [ESP32Kiln_mqtt.ino](ESP32Kiln_mqtt.ino) | MQTT reporting, commands and Home Assistant discovery, in its own task |
 | [ESP32Kiln_autopid.ino](ESP32Kiln_autopid.ino) | PID auto-tune via relay oscillation (Ziegler-Nichols) |
+| [ESP32Kiln_autotune.h](ESP32Kiln_autotune.h) / [.cpp](ESP32Kiln_autotune.cpp) | `KilnATune`: tom131313 variant of PID_AutoTune_v0, BSD licence, renamed so a PID_AutoTune_v0 installed in the Arduino libraries is never used |
 
 ### Runtime concurrency
 
