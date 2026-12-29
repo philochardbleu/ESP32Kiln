@@ -127,8 +127,8 @@ void setup() {
   // Serial port for debugging purposes
   initSerial();
 
-  // Initialize SPIFFS
-  if (!SPIFFS.begin(FORMAT_SPIFFS_IF_FAILED)) {
+  // Initialize SPIFFS, and put the default preferences and programs there at the first start
+  if (!Setup_storage()) {
     DBG dbgLog(LOG_DEBUG,"[MAIN] An Error has occurred while mounting SPIFFS\n");
     return;
   }

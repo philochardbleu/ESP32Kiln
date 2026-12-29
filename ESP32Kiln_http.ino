@@ -621,7 +621,8 @@ void api_flash_upload(AsyncWebServerRequest *request, const String& filename, si
 
     DBG dbgLog(LOG_INFO, "[HTTP] Beginning firmware update\n");
     int cmd = (filename.indexOf("spiffs") > -1) ? U_SPIFFS : U_FLASH;
-    if (!Update.begin(UPDATE_SIZE_UNKNOWN, cmd)) Flash_error = Update.errorString();
+    if (cmd == U_SPIFFS && !Web_partition_updatable()) Flash_error = "old partition table, send the program over USB first";
+    else if (!Update.begin(UPDATE_SIZE_UNKNOWN, cmd)) Flash_error = Update.errorString();
   }
   if (Flash_request != request || Flash_done || Flash_error.length()) return;
 
@@ -876,13 +877,13 @@ static bool ready = false;
     }
 
     // Static file serving with gzip support
-    // Only .gz files exist on SPIFFS (originals deleted at build time)
+    // Only .gz files exist there (originals deleted at build time)
     String path = url;
     if (path.endsWith("/")) path += "index.html";
 
     String gz_path = "/www" + path + ".gz";
     DBG dbgLog(LOG_DEBUG, "[HTTP] Static: %s -> %s\n", url.c_str(), gz_path.c_str());
-    if (SPIFFS.exists(gz_path)) {
+    if (Web_FS->exists(gz_path)) {
       const char *mime = "application/octet-stream";
       if (path.endsWith(".js")) mime = "application/javascript";
       else if (path.endsWith(".css")) mime = "text/css";
@@ -893,16 +894,16 @@ static bool ready = false;
       else if (path.endsWith(".ico")) mime = "image/x-icon";
 
       DBG dbgLog(LOG_DEBUG, "[HTTP] Serving: %s as %s\n", gz_path.c_str(), mime);
-      AsyncWebServerResponse *response = request->beginResponse(SPIFFS, gz_path, mime);
+      AsyncWebServerResponse *response = request->beginResponse(*Web_FS, gz_path, mime);
       response->addHeader("Content-Encoding", "gzip");
       request->send(response);
       return;
     }
 
-    DBG dbgLog(LOG_DEBUG, "[HTTP] Not found on SPIFFS: %s\n", gz_path.c_str());
+    DBG dbgLog(LOG_DEBUG, "[HTTP] File not found: %s\n", gz_path.c_str());
     // SPA catch-all: serve index.html.gz for client-side routing
-    if (SPIFFS.exists("/www/index.html.gz")) {
-      AsyncWebServerResponse *response = request->beginResponse(SPIFFS, "/www/index.html.gz", "text/html");
+    if (Web_FS->exists("/www/index.html.gz")) {
+      AsyncWebServerResponse *response = request->beginResponse(*Web_FS, "/www/index.html.gz", "text/html");
       response->addHeader("Content-Encoding", "gzip");
       request->send(response);
       return;

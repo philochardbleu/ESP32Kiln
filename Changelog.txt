@@ -1,4 +1,7 @@
 2.1 (2026.12.29)
+- preferences, WiFi, programs and logs have their own partition: sending the data folder (web pages) again no longer erases them. Its preferences and programs are only copied at the first start. The partition table changes: install once over USB, this last time erases the board
+- a power cut or a full disk while saving can't lose the preferences any more
+- the oldest logs are deleted when there is no place left for the next program
 - updates over the network need the password of the web page (Auth_Password), from the Arduino IDE and from the web page, and are refused while the kiln is running or tuning its PID. A program can't be started during an update
 - fixed: the web page never got the answer after an update, and errors were not shown
 - fixed: updates from the Arduino IDE did not work if the WiFi was connected after the start

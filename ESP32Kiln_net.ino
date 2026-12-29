@@ -190,6 +190,11 @@ void Setup_OTA(){
       return;
     }
     ArduinoOTA_owner=true;
+    if(ArduinoOTA.getCommand()!=U_FLASH && !Web_partition_updatable()){
+      DBG dbgLog(LOG_ERR,"[OTA] Refused, old partition table: this would erase the preferences and programs\n");
+      Update.abort();
+      return;
+    }
     Disable_SSR();
     Disable_EMR();
     DBG dbgLog(LOG_INFO,"[OTA] Start updating: %s\n",ArduinoOTA.getCommand()==U_FLASH ? "sketch" : "filesystem");

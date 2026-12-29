@@ -231,14 +231,14 @@ Library | Version | Remark
 PID AutoTune is not in this list: it is part of the sketch (`ESP32Kiln_autotune.h` and `.cpp`). A `PID_AutoTune_v0` library already installed can stay, it is not used.
 
 - For production use, disable serial debug in PIDKiln.ino - set it on false (''#define DEBUG false'')
-- Select the board "ESP32 Wrover Module" and the partition scheme "Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)". The partitions.csv file of this project replaces that scheme: it gives two application slots of 1.6 MB (updates over the network keep working) and 832 KB of SPIFFS, on 4 MB of flash. The menu choice is only needed because the default one refuses programs over 1.2 MB. The program must stay under 1 638 400 bytes.
-- Compile and upload, over USB the first time: a network update can't change the partition table. Changing it erases the stored programs, logs and preferences, so save them before if you are upgrading.
-- Open data/etc/pidkiln.conf and edit your WiFi credentials (if you want to use) and, if you want, some additional parameters.
-- Send the `data` folder (web pages, programs, preferences) to the board with the commands below. They use two tools installed with the ESP32 board package. This erases the programs, logs and preferences stored on the board.
+- Select the board "ESP32 Wrover Module" and the partition scheme "Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)". The partitions.csv file of this project replaces that scheme: it gives two application slots of 1.6 MB (updates over the network keep working) on 4 MB of flash, 384 KB for the web pages and 444 KB for your preferences, programs and logs. The menu choice is only needed because the default one refuses programs over 1.2 MB. The program must stay under 1 638 400 bytes.
+- Compile and upload, over USB the first time: a network update can't change the partition table. Changing it erases the stored programs, logs and preferences, so save them before if you are upgrading from version 2.1 or older. This is the last time: they are now on a partition of their own.
+- If you want, open data/etc/pidkiln.conf and edit your WiFi credentials and other parameters. This file and data/programs are only used at the first start, when the board has no preferences yet. Afterwards, change them on the LCD or on the web page.
+- Send the `data` folder (web pages, programs, preferences) to the board with the commands below. They use two tools installed with the ESP32 board package. The programs, logs and preferences already on the board are kept. Do it again only when the web pages change. The first start then takes longer, with a black screen, while the preferences and programs are copied.
 
 Do not use the "Upload SPIFFS" plugins of the Arduino IDE ([arduino-spiffs-upload](https://github.com/espx-cz/arduino-spiffs-upload), [ESP32FS](https://github.com/me-no-dev/arduino-esp32fs-plugin)): they ignore the partitions.csv file of the project and take the "Minimal SPIFFS" sizes of the board package, 128 KB: they write an incomplete copy of the folder, at the wrong address.
 
-Close the serial monitor and replace `COM3` with the port shown in the Arduino IDE. The address and the size are those of the `spiffs` line of partitions.csv.
+Close the serial monitor and replace `COM3` with the port shown in the Arduino IDE. The address and the size are those of the `www` line of partitions.csv.
 
 Windows: open the project folder in the Explorer, type `powershell` in the address bar, press Enter, then paste:
 
@@ -246,24 +246,35 @@ Windows: open the project folder in the Explorer, type `powershell` in the addre
 $tools = "$env:LOCALAPPDATA/Arduino15/packages/esp32/tools"
 $mkspiffs = (Get-ChildItem "$tools/mkspiffs/*/mkspiffs.exe" | Select-Object -Last 1).FullName
 $esptool = (Get-ChildItem "$tools/esptool_py/*/esptool.exe" | Select-Object -Last 1).FullName
-& $mkspiffs -c data -p 256 -b 4096 -s 0xD0000 "$env:TEMP/spiffs.bin"
-& $esptool --chip esp32 --port COM3 --baud 460800 write-flash 0x330000 "$env:TEMP/spiffs.bin"
+& $mkspiffs -c data -p 256 -b 4096 -s 0x60000 "$env:TEMP/www-spiffs.bin"
+& $esptool --chip esp32 --port COM3 --baud 460800 write-flash 0x330000 "$env:TEMP/www-spiffs.bin"
 ```
 
 Linux (on macOS the tools are in `~/Library/Arduino15`), from the project folder:
 
 ```sh
 tools=~/.arduino15/packages/esp32/tools
-$tools/mkspiffs/*/mkspiffs -c data -p 256 -b 4096 -s 0xD0000 /tmp/spiffs.bin
-$tools/esptool_py/*/esptool --chip esp32 --port /dev/ttyUSB0 --baud 460800 write-flash 0x330000 /tmp/spiffs.bin
+$tools/mkspiffs/*/mkspiffs -c data -p 256 -b 4096 -s 0x60000 /tmp/www-spiffs.bin
+$tools/esptool_py/*/esptool --chip esp32 --port /dev/ttyUSB0 --baud 460800 write-flash 0x330000 /tmp/www-spiffs.bin
 ```
+
+## What is kept
+
+Upload | Preferences, WiFi, programs, logs
+-------|-------
+Program, over USB or network | kept
+`data` folder (web pages), over USB or network | kept
+Tools->Erase All Flash Before Sketch Upload, or "Erase Flash" in a flashing tool | erased
+Data image of version 2.1 or older (832 KB) sent over USB | erased: do not use it any more
+
+The oldest logs are deleted when less than 100 KB are free, so that the next program can be recorded.
 
 ## Updates over the network
 
 After the first upload over USB, the program can be updated in two ways. Programs, logs and preferences are kept.
 
 - Arduino IDE: choose `ESP32Kiln` in Tools->Port (network ports), then upload. The password is the one of the web page (`Auth_Password`). With an empty `Auth_Password` this way is disabled.
-- Web page: Flash Firmware, with the `ESP32Kiln.ino.bin` file made by Sketch->Export Compiled Binary. You have to be logged in. A file with "spiffs" in its name replaces the data partition instead: programs, logs and preferences are lost.
+- Web page: Flash Firmware, with the `ESP32Kiln.ino.bin` file made by Sketch->Export Compiled Binary. You have to be logged in. A file with "spiffs" in its name (the image of the `data` folder made above) replaces the web pages instead. The programs, logs and preferences are kept.
 
 Both are refused while the kiln is running (also paused or during PID tuning): the network port disappears from the Arduino IDE, and the web page answers "The kiln is running, update refused". A program can't be started during an update.
 

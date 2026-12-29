@@ -54,14 +54,15 @@ boolean Change_prefs_value(String item, String value){
 }
 
 
-// Save prefs to file. Returns false if they could not be written
+// Save prefs to file. Returns false if they could not be written - the previous file is then still there:
+// it is replaced only by a complete one, so a power cut or a full disk can't lose the preferences
 //
 boolean Save_prefs(){
 File prf;
 boolean ok=false;
 
   DBG dbgLog(LOG_INFO,"[PREFS] Writing prefs to file");
-  if(prf=SPIFFS.open(PREFS_FILE,"w")){
+  if(prf=SPIFFS.open(PREFS_FILE_NEW,"w")){
     for(uint16_t a=1; a<PRF_end; a++){
       if(Prefs[a].type==STRING){
         prf.printf("%s = %s\n",PrefsName[a],Prefs[a].value.str);
@@ -80,7 +81,12 @@ boolean ok=false;
     prf.flush();
     ok=!prf.getWriteError();
     prf.close();
+    if(ok){
+      SPIFFS.remove(PREFS_FILE);    // SPIFFS can't rename over an existing file. Power cut here: see Setup_storage()
+      ok=SPIFFS.rename(PREFS_FILE_NEW,PREFS_FILE);
+    }else SPIFFS.remove(PREFS_FILE_NEW);
   }
+  if(!ok) DBG dbgLog(LOG_ERR,"[PREFS] Preferences not saved\n");
   return ok;
 }
 

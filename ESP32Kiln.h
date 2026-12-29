@@ -260,10 +260,19 @@ const char *LOG_Directory = "/logs";
 
 #define FORMAT_SPIFFS_IF_FAILED true
 
+// Two filesystems, see partitions.csv:
+//   SPIFFS - preferences, programs and logs of the user. Never replaced by an update
+//   Web_part - content of the data folder: web pages, default preferences and programs. Replaced as a whole
+#define USER_PARTITION "spiffs"
+#define WEB_PARTITION "www"
+fs::SPIFFSFS Web_part;
+fs::FS *Web_FS=&SPIFFS;     // where the web pages are: Web_part, or SPIFFS on a board with the old partition table
+
 /*
 **  Preference definitions
 */
 #define PREFS_FILE "/etc/pidkiln.conf"
+#define PREFS_FILE_NEW "/etc/pidkiln.new"   // being written, replaces PREFS_FILE once complete
 
 // Other variables
 //
