@@ -83,6 +83,8 @@ not connected | 9 - SDA-O
 
 The screen is used vertically (320x480). If it is upside down, set `LCD_ROTATION` to 2 in ESP32Kiln.h.
 
+After boot, the screen offers the last started program. Turn to choose another one, press for OK, then press again to start the firing.
+
 Hold the encoder button for 5 seconds to open the thermocouple settings (type and module). They are not available while the kiln is running.
 
 **Never connect SDA-O to GPIO 19**, although it is the usual VSPI MISO pin: here GPIO 19 drives the SSR.

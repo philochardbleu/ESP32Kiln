@@ -23,7 +23,7 @@ void ICACHE_RAM_ATTR handleInterrupt ();
 //
 void pressed_menu(){
   switch(LCD_Menu){
-    case M_SCR_MAIN_VIEW: LCD_display_main_view(); break;
+    case M_SCR_MAIN_VIEW: LCD_Display_home(); break;
     case M_LIST_PROGRAMS: Load_programs_dir(); LCD_display_programs(); break;
     case M_QUICK_PROGRAM: LCD_Display_quick_program(0,0); break;
     case M_INFORMATIONS: LCD_Display_info(); break;
@@ -44,6 +44,8 @@ void button_Short_Press(){
   DBG dbgLog(LOG_DEBUG," Short press. Current view %d\n",(int)LCD_State);
   if(LCD_State==SCR_MENU) pressed_menu();
   else if(LCD_State==SCR_MAIN_VIEW && LCD_Main==MAIN_VIEW3) LCD_display_mainv3(0,2);
+  else if(LCD_State==SCR_MAIN_VIEW && LCD_press_starts()) LCD_start_program();
+  else if(LCD_State==SCR_START) LCD_Display_start(0,1);
   else if(LCD_State==SCR_PROGRAM_LIST) LCD_Display_program_summary(0,0);
   else if(LCD_State==SCR_PROGRAM_SHOW) LCD_Display_program_summary(0,2);
   else if(LCD_State==SCR_PROGRAM_DELETE) LCD_Display_program_delete(0,1);
@@ -62,8 +64,7 @@ void button_Short_Press(){
 void button_Long_Press(){
   
   if(LCD_State==SCR_MENU){ // we are in menu - switch to main screen
-    LCD_State=SCR_MAIN_VIEW;
-    LCD_display_main_view();
+    LCD_Display_home();
     return;
   }else if(LCD_State==SCR_PROGRAM_SHOW){ // if we are showing program - go to program list
     LCD_State=SCR_PROGRAM_LIST;
@@ -117,6 +118,7 @@ void Rotate(){
   else if(LCD_State==SCR_PID) LCD_Display_pid(encoderValue,0);
   else if(LCD_State==SCR_RESTART) LCD_Display_restart(encoderValue,0);
   else if(LCD_State==SCR_COMMAND) LCD_Display_command(encoderValue,0);
+  else if(LCD_State==SCR_START) LCD_Display_start(encoderValue,0);
   else if(LCD_State==SCR_SETTINGS) LCD_Display_settings(encoderValue,0);
 }
 
