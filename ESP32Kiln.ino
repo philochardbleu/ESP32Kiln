@@ -187,8 +187,10 @@ void setup() {
   // Setup MQTT reporting (does nothing until MQTT_Server is set)
   Setup_MQTT();
 
-  // Leave the last start message (IP address) readable, then open the main screen
+  // Leave the last start message (IP address) readable, then let the operator choose a program
   delay(2000);
+  Select_last_program();
+  LCD_Display_home();
   LCD_ready=true;
 }
 

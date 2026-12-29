@@ -66,9 +66,15 @@ lgfx::PointerWrapper LCD_font_data[F_COUNT];
 const char *LCD_State_Names[] = {"-",TXT("Prêt","Ready"),TXT("En cours","Running"),TXT("En pause","Paused"),TXT("Interrompu","Aborted"),
                                  TXT("Terminé","Ended"),TXT("Attente temp.","Waiting"),TXT("Auto-réglage","Auto-tune")};
 
+// Screen numbers, shown next to the WiFi signal and used by the user's manual: do not renumber, add new ones at the end
+enum { S_BOOT=1, S_START, S_MAIN, S_GRAPH, S_COMMANDS, S_CONFIRM_START, S_CONFIRM_ABORT, S_MENU, S_PROGRAMS, S_PROGRAM, S_STEPS,
+       S_DELETE, S_QUICK, S_INFO, S_PREFS, S_WIFI, S_ABOUT, S_PID, S_RESTART, S_SETTINGS, S_REFUSED };
+
 #define LCD_HEADER_H 38
 #define LCD_HISTORY 300             // measured temperature samples kept for the graph
 #define LCD_NO_SAMPLE 0xFFFF
+#define LCD_START_GUARD 800         // ms after loading a program when a press can't start it yet
+unsigned long LCD_loaded_at=0;      // when a program was loaded from the LCD
 uint16_t LCD_history[LCD_HISTORY];
 uint16_t LCD_history_size=0;
 uint16_t LCD_history_step=10;       // seconds between two samples, doubles each time the buffer is full
@@ -202,17 +208,19 @@ String title=name ? name : "";
 }
 
 
-// Clear the screen and draw the top bar: title, WiFi, clock
+// Clear the screen and draw the top bar: title, screen number, WiFi, clock
 //
-void LCD_header(const String &title){
+void LCD_header(uint8_t num, const String &title){
 time_t t=time(NULL);
 uint32_t wifi=C_LINE;
 int x=SCREEN_W-84,y=26;
 
   lcd->fillScreen(C_BG);
   lcd->fillRect(0,0,SCREEN_W,LCD_HEADER_H,C_PANEL);
-  uint8_t font=LCD_text_width(title,F_MEDIUM)<=x-46 ? F_MEDIUM : F_SMALL;
-  LCD_text(LCD_fit(title,x-46,font),12,LCD_HEADER_H/2,font,C_TEXT);
+  uint8_t font=LCD_text_width(title,F_MEDIUM)<=x-70 ? F_MEDIUM : F_SMALL;
+  LCD_text(LCD_fit(title,x-70,font),12,LCD_HEADER_H/2,font,C_TEXT);
+
+  LCD_text(String(num),x-36,LCD_HEADER_H/2,F_SMALL,C_MUTED,lgfx::middle_right);
 
   if(WiFi.getMode()==WIFI_AP) wifi=C_SET;
   else if(WiFi.isConnected()) wifi=C_OK;
@@ -258,9 +266,9 @@ void LCD_scrollbar(int start, int count, int rows, int y, int h){
 
 // Question with No/Yes buttons - used before anything that can't be undone
 //
-void LCD_confirm(const String &title, const String &question, const String &detail, boolean yes){
+void LCD_confirm(uint8_t num, const String &title, const String &question, const String &detail, boolean yes){
 const char *names[]={TXT("Non","No"),TXT("Oui","Yes")};
-  LCD_header(title);
+  LCD_header(num,title);
   LCD_text_wrap(question,20,90,SCREEN_W-40,3,F_MEDIUM,C_TEXT,32);
   LCD_text_wrap(detail,20,210,SCREEN_W-40,5,F_SMALL,C_MUTED,26);
   LCD_button_row(names,2,yes ? 1 : 0,396,64);
@@ -270,8 +278,8 @@ const char *names[]={TXT("Non","No"),TXT("Oui","Yes")};
 
 // Simple message in the middle of the screen
 //
-void LCD_message(const String &title, const String &msg, uint32_t color){
-  LCD_header(title);
+void LCD_message(uint8_t num, const String &title, const String &msg, uint32_t color){
+  LCD_header(num,title);
   LCD_text_wrap(msg,20,150,SCREEN_W-40,7,F_MEDIUM,color,32);
   LCD_send();
 }
@@ -282,7 +290,7 @@ void LCD_message(const String &title, const String &msg, uint32_t color){
 boolean LCD_refuse_if_active(const String &title){
   if(!Program_active()) return false;
   LCD_State=SCR_OTHER;
-  LCD_message(title,TXT("Le four est en marche. Arrêtez d'abord le programme en cours.","The kiln is running. Stop the current program first."),C_WARN);
+  LCD_message(S_REFUSED,title,TXT("Le four est en marche. Arrêtez d'abord le programme en cours.","The kiln is running. Stop the current program first."),C_WARN);
   return true;
 }
 
@@ -292,6 +300,7 @@ boolean LCD_refuse_if_active(const String &title){
 void load_msg(const char *msg){
 LCD_Lock lock;
   lcd->fillScreen(C_BG);
+  LCD_text(String(S_BOOT),SCREEN_W-12,LCD_HEADER_H/2,F_SMALL,C_MUTED,lgfx::middle_right);
   LCD_text(PVer,SCREEN_W/2,190,F_LARGE,C_HEAT,lgfx::middle_center);
   LCD_text(LCD_fit(msg,SCREEN_W-16,F_MEDIUM),SCREEN_W/2,260,F_MEDIUM,C_TEXT,lgfx::middle_center);
   LCD_send();
@@ -310,7 +319,7 @@ static time_t started=0;
   }
   if(!LCD_program_active()) return;
   long elapsed=time(NULL)-Program_run_start;
-  if(elapsed<0) return;
+  if(!Program_run_start || elapsed<0 || elapsed>30*86400L) return;   // starting right now, or the clock was set after the start
   while(elapsed/LCD_history_step>=LCD_HISTORY){   // full: keep every second sample
     for(int a=0;a<LCD_HISTORY/2;a++) LCD_history[a]=(a*2<LCD_history_size) ? LCD_history[a*2] : LCD_NO_SAMPLE;
     LCD_history_size=(LCD_history_size+1)/2;
@@ -421,9 +430,9 @@ static uint8_t cmd=WS_CMD_NONE;
       if(Program_run[a].temp>max_t) max_t=Program_run[a].temp;
       total+=(Program_run[a].togo+Program_run[a].dwell)*60L;
     }
-    LCD_confirm(TXT("Démarrer","Start"),String(TXT("Démarrer la cuisson ","Start program "))+name+" ?",
+    LCD_confirm(S_CONFIRM_START,TXT("Démarrer","Start"),String(TXT("Démarrer la cuisson ","Start program "))+name+" ?",
                 String(TXT("Température maximale : ","Maximum temperature: "))+max_t+" °C. "+TXT("Durée : ","Duration: ")+LCD_duration(total)+".",yes);
-  }else LCD_confirm(TXT("Abandonner","Abort"),String(TXT("Abandonner la cuisson ","Abort program "))+name+" ?",
+  }else LCD_confirm(S_CONFIRM_ABORT,TXT("Abandonner","Abort"),String(TXT("Abandonner la cuisson ","Abort program "))+name+" ?",
                 TXT("La chauffe sera coupée. La cuisson ne pourra pas être reprise.","Heating will be cut. The firing can't be resumed."),yes);
 }
 
@@ -470,7 +479,7 @@ boolean enabled[5];
     return;
   }
 
-  LCD_header(LCD_program_title(Program_run_name));
+  LCD_header(S_COMMANDS,LCD_program_title(Program_run_name));
   LCD_text(LCD_kiln_temp()+" °C",16,76,F_LARGE,C_HEAT);
   LCD_text(LCD_State_Names[Program_run_state],SCREEN_W-16,76,F_MEDIUM,C_TEXT,lgfx::middle_right);
 
@@ -489,7 +498,7 @@ LCD_Lock lock;
   LCD_State=SCR_MAIN_VIEW;
   LCD_Main=MAIN_VIEW2;  // just in case...
 
-  LCD_header(LCD_program_title(Program_run_name));
+  LCD_header(S_GRAPH,LCD_program_title(Program_run_name));
   LCD_graph(Program_run,Program_run_size,Program_run_state!=PR_READY ? (int)Program_start_temp : (int)(isnan(kiln_temp) ? 20 : kiln_temp),50,52,254,336,Program_run_state!=PR_READY);
 
   // Legend with current values
@@ -513,6 +522,21 @@ void LCD_card(const String &label, const String &value, int x, int y, int w, uin
 }
 
 
+// On the first home screen, a press starts a loaded program - only when the start button is shown
+//
+boolean LCD_press_starts(){
+  return LCD_Main==MAIN_VIEW1 && Program_run_size && Program_run_state==PR_READY && !strlen(Program_error_text());
+}
+
+
+void LCD_start_program(){
+  if(millis()-LCD_loaded_at<LCD_START_GUARD) return;   // second click of a double click on the previous screen
+  ws_pending_cmd=WS_CMD_START;
+  vTaskDelay(50 / portTICK_PERIOD_MS);
+  LCD_display_main_view();
+}
+
+
 // Fist Home - kiln temperature and running program information. Works also without any program
 //
 void LCD_display_mainv1(){
@@ -525,7 +549,7 @@ uint32_t color;
   LCD_State=SCR_MAIN_VIEW;
   LCD_Main=MAIN_VIEW1;  // just in case...
 
-  LCD_header(Program_run_size ? LCD_program_title(Program_run_name) : String(PVer));
+  LCD_header(S_MAIN,Program_run_size ? LCD_program_title(Program_run_name) : String(PVer));
 
   // State
   if(Program_run_state!=PR_NONE){
@@ -604,6 +628,8 @@ uint32_t color;
   }else if(!Program_run_size && !driving){
     LCD_text(TXT("Aucun programme chargé","No program loaded"),16,320,F_MEDIUM,C_TEXT);
     LCD_text(TXT("Appuyez pour ouvrir le menu","Press the knob to open the menu"),16,350,F_SMALL,C_MUTED);
+  }else if(LCD_press_starts()){
+    LCD_button(TXT("Appuyez pour démarrer","Press to start"),12,418,SCREEN_W-24,54,true);
   }else if(Program_run_size && !active){
     LCD_text(TXT("Tournez : courbe, puis démarrage","Turn the knob: graph, then start"),16,445,F_SMALL,C_MUTED);
   }
@@ -624,12 +650,96 @@ LCD_Lock lock;
 }
 
 
+// Choose a program and press OK - first screen after boot. Turning changes the program, OK is always selected
+//
+void LCD_Display_start(int dir=0, boolean pressed=0, boolean refresh=0){
+LCD_Lock lock;
+static PROGRAM prg[MAX_PRG_LENGTH];   // own copy: the web page can load another program meanwhile
+static String name,desc;
+static uint8_t size=0,err=0;
+static int pos=0,count=0;
+
+  LCD_State=SCR_START;
+  if(pressed){
+    if(err || LCD_refuse_if_active(TXT("Programme","Program"))) return;
+    if((err=Load_program((char *)name.c_str()))==0){
+      Load_program_to_run();
+      LCD_loaded_at=millis();
+      LCD_Main=MAIN_VIEW1;
+      LCD_display_main_view();
+      return;
+    }
+  }else if(!refresh){
+    if(dir) rotate_selected_program(dir);
+    int sel=Find_selected_program();
+    if(sel<0){
+      LCD_display_main_view();
+      return;
+    }
+    pos=sel;
+    count=Programs_DIR_size;
+    name=Programs_DIR[sel].filename;
+    err=Load_program();
+    size=err ? 0 : Program_size;
+    memcpy(prg,Program,sizeof(PROGRAM)*size);
+    desc=Program_desc;
+  }
+
+  LCD_header(S_START,TXT("Programme","Program"));
+  // Name, with arrows if there is something on that side
+  if(pos>0) lcd->fillTriangle(10,76,22,64,22,88,C_HEAT);
+  if(pos<count-1) lcd->fillTriangle(SCREEN_W-10,76,SCREEN_W-22,64,SCREEN_W-22,88,C_HEAT);
+  String title=LCD_program_title(name.c_str());
+  uint8_t font=LCD_text_width(title,F_LARGE)<=SCREEN_W-60 ? F_LARGE : F_MEDIUM;
+  LCD_text(LCD_fit(title,SCREEN_W-60,font),SCREEN_W/2,76,font,C_TEXT,lgfx::middle_center);
+  LCD_text(String(TXT("Programme ","Program "))+(pos+1)+" / "+count,12,112,F_SMALL,C_MUTED);
+  LCD_text(String(TXT("Four ","Kiln "))+LCD_kiln_temp()+" °C",SCREEN_W-12,112,F_SMALL,C_HEAT,lgfx::middle_right);
+
+  if(err) LCD_text_wrap(err==4 ? String(TXT("Programme trop chaud pour la sonde ou pour la température maximale","Program is too hot for the thermocouple or the maximum temperature"))
+                               : String(TXT("Programme illisible, erreur ","Program load failed, error "))+err,20,170,SCREEN_W-40,5,F_MEDIUM,C_ERROR,32);
+  else{
+    int max_t=0;
+    long total=0;
+    for(int a=0;a<size;a++){
+      if(prg[a].temp>max_t) max_t=prg[a].temp;
+      total+=(prg[a].togo+prg[a].dwell)*60L;
+    }
+    LCD_text_wrap(desc,12,126,SCREEN_W-24,2,F_SMALL,C_MUTED,23);
+    LCD_graph(prg,size,20,50,184,254,112,false);
+    LCD_text(TXT("Maximum","Maximum"),12,336,F_SMALL,C_MUTED);
+    LCD_text(String(max_t)+" °C",12,360,F_MEDIUM,C_TEXT);
+    LCD_text(TXT("Durée","Duration"),130,336,F_SMALL,C_MUTED);
+    LCD_text(LCD_duration(total),130,360,F_MEDIUM,C_TEXT);
+    LCD_text(TXT("Étapes","Steps"),244,336,F_SMALL,C_MUTED);
+    LCD_text(String(size),244,360,F_MEDIUM,C_TEXT);
+  }
+  LCD_button("OK",12,382,SCREEN_W-24,56,!err,!err);
+  LCD_text(TXT("Tournez : autre programme","Turn: other program"),12,451,F_SMALL,C_MUTED);
+  LCD_text(TXT("Appui long : menu","Long press: menu"),12,469,F_SMALL,C_MUTED);
+  LCD_send();
+}
+
+
+// Where "home" leads: the choice of a program as long as none is loaded, otherwise the main screens
+//
+void LCD_Display_home(){
+LCD_Lock lock;
+  if(!Program_run_size && Program_run_state==PR_NONE && Find_selected_program()>=0) LCD_Display_start();
+  else LCD_display_main_view();
+}
+
+
 // Called every second by the input task
 //
 void LCD_refresh(){
 LCD_Lock lock;
 
   LCD_history_tick();
+  if(LCD_State==SCR_START){
+    if(Program_run_state==PR_NONE) LCD_Display_start(0,0,1);
+    else LCD_display_main_view();   // loaded or started from the web page
+    return;
+  }
   if(LCD_State!=SCR_MAIN_VIEW) return;
   if(LCD_Main==MAIN_VIEW3 && Program_run_size) LCD_display_mainv3(0,1);   // keeps the selected button
   else LCD_display_main_view();
@@ -644,7 +754,7 @@ const int rows=9,row_h=47,y0=LCD_HEADER_H+8;
 int start=LCD_list_start(LCD_Menu,M_END,rows);
 
   LCD_State=SCR_MENU;
-  LCD_header("Menu");
+  LCD_header(S_MENU,"Menu");
   for(int a=start; a<M_END && a<start+rows; a++){
     int y=y0+(a-start)*row_h;
     boolean sel=(a==LCD_Menu);
@@ -666,11 +776,11 @@ int sel=Find_selected_program();
   LCD_State=SCR_PROGRAM_LIST;
   if(sel<0){
     LCD_State=SCR_OTHER;    // nothing to select here, a press goes back to the menu
-    LCD_message(Menu_Names[M_LIST_PROGRAMS],TXT("Aucun programme enregistré. Ajoutez-en depuis la page web.","No program stored. Add some from the web page."),C_TEXT);
+    LCD_message(S_PROGRAMS,Menu_Names[M_LIST_PROGRAMS],TXT("Aucun programme enregistré. Ajoutez-en depuis la page web.","No program stored. Add some from the web page."),C_TEXT);
     return;
   }
   int start=LCD_list_start(sel,Programs_DIR_size,rows);
-  LCD_header(Menu_Names[M_LIST_PROGRAMS]);
+  LCD_header(S_PROGRAMS,Menu_Names[M_LIST_PROGRAMS]);
   for(int a=start; a<Programs_DIR_size && a<start+rows; a++){
     int y=y0+(a-start)*row_h;
     if(a==sel) lcd->fillSmoothRoundRect(8,y,SCREEN_W-20,row_h,6,C_HEAT);
@@ -700,7 +810,7 @@ int sel=Find_selected_program();
       return;
     }
     boolean ok=Erase_program_file();
-    LCD_message(Menu_Names[M_LIST_PROGRAMS],ok ? TXT("Programme effacé","Program deleted") : TXT("Impossible d'effacer ce programme","Could not delete this program"),ok ? C_OK : C_ERROR);
+    LCD_message(S_DELETE,Menu_Names[M_LIST_PROGRAMS],ok ? TXT("Programme effacé","Program deleted") : TXT("Impossible d'effacer ce programme","Could not delete this program"),ok ? C_OK : C_ERROR);
     Cleanup_program();
     Load_programs_dir();
     delay(1500);
@@ -708,7 +818,7 @@ int sel=Find_selected_program();
     return;
   }
   if(dir) yes=(dir>0);
-  LCD_confirm(TXT("Effacer","Delete"),String(TXT("Effacer le programme ","Delete program "))+LCD_program_title(Programs_DIR[sel].filename)+" ?",
+  LCD_confirm(S_DELETE,TXT("Effacer","Delete"),String(TXT("Effacer le programme ","Delete program "))+LCD_program_title(Programs_DIR[sel].filename)+" ?",
               TXT("Le fichier sera supprimé de la mémoire du four.","The file will be removed from the kiln's memory."),yes);
 }
 
@@ -726,7 +836,7 @@ const int col[]={30,88,172,254};   // right edge of numbers, left to right: step
   else if(dir>0 && pos+rows<Program_size) pos++;
   else if(dir<0 && pos>0) pos--;
 
-  LCD_header(LCD_program_title(Program_name.c_str()));
+  LCD_header(S_STEPS,LCD_program_title(Program_name.c_str()));
   LCD_text(TXT("N°","No"),col[0],LCD_HEADER_H+17,F_SMALL,C_MUTED,lgfx::middle_right);
   LCD_text("°C",col[1],LCD_HEADER_H+17,F_SMALL,C_MUTED,lgfx::middle_right);
   LCD_text(TXT("Durée","Ramp"),col[2],LCD_HEADER_H+17,F_SMALL,C_MUTED,lgfx::middle_right);
@@ -770,6 +880,7 @@ uint8_t err;
     else if(prog_menu==P_LOAD){
       if(LCD_refuse_if_active(TXT("Charger","Load"))) return;
       Load_program_to_run();
+      LCD_loaded_at=millis();
       LCD_Main=MAIN_VIEW1;
       LCD_display_main_view();
     }else if(prog_menu==P_DELETE) LCD_Display_program_delete();
@@ -780,7 +891,7 @@ uint8_t err;
     prog_menu=0;
     if((err=Load_program())){     // failed with error - see description in ESP32Kiln.h
       LCD_State=SCR_OTHER;
-      LCD_message(LCD_program_title(Programs_DIR[sel].filename),String(TXT("Programme illisible, erreur ","Program load failed, error "))+err,C_ERROR);
+      LCD_message(S_PROGRAM,LCD_program_title(Programs_DIR[sel].filename),String(TXT("Programme illisible, erreur ","Program load failed, error "))+err,C_ERROR);
       return;
     }
   }
@@ -793,7 +904,7 @@ uint8_t err;
     total+=(Program[a].togo+Program[a].dwell)*60L;
   }
 
-  LCD_header(LCD_program_title(Programs_DIR[sel].filename));
+  LCD_header(S_PROGRAM,LCD_program_title(Programs_DIR[sel].filename));
   LCD_text_wrap(Program_desc,12,46,SCREEN_W-24,3,F_SMALL,C_MUTED,23);
   LCD_graph(Program,Program_size,20,50,126,254,144,false);
   LCD_text(TXT("Maximum","Maximum"),12,312,F_SMALL,C_MUTED);
@@ -852,7 +963,9 @@ const char *labels[]={TXT("Température","Temperature"),TXT("Durée de montée",
       Program_run_desc=strdup("Manually created quick program.");
       Program_run_name=strdup("QuickProgram");
       Update_program_step(0, qp[0], qp[1], qp[2]);
+      Program_error=0;
       Program_run_state=PR_READY;
+      LCD_loaded_at=millis();
       LCD_Main=MAIN_VIEW1;
       LCD_display_main_view();
       return;
@@ -867,7 +980,7 @@ const char *labels[]={TXT("Température","Temperature"),TXT("Durée de montée",
   qp[1]=constrain(qp[1],1,999);
   qp[2]=constrain(qp[2],1,999);
 
-  LCD_header(Menu_Names[M_QUICK_PROGRAM]);
+  LCD_header(S_QUICK,Menu_Names[M_QUICK_PROGRAM]);
   for(int a=0;a<3;a++) LCD_text(labels[a],20,62+a*90,F_MEDIUM,C_TEXT);
   LCD_edit_number(qp[0],4,what<4 ? what : -1,"°C",70,102);
   LCD_edit_number(qp[1],3,(what>3 && what<7) ? what-4 : -1,"min",96,192);
@@ -894,7 +1007,7 @@ const int row=59;
 wifi_mode_t mode=WiFi.getMode();
 
   LCD_State=SCR_OTHER;
-  LCD_header(Menu_Names[M_INFORMATIONS]);
+  LCD_header(S_INFO,Menu_Names[M_INFORMATIONS]);
   if(mode==WIFI_OFF) LCD_info_line("WiFi",TXT("désactivé","disabled"),y);
   else{
     IPAddress lips;
@@ -924,7 +1037,7 @@ const int rows=9,row_h=48,y0=LCD_HEADER_H+4;
   if(!dir) pos=1;
   pos=constrain(pos+dir,1,max(1,(int)PRF_end-rows));
 
-  LCD_header(Menu_Names[M_PREFERENCES]);
+  LCD_header(S_PREFS,Menu_Names[M_PREFERENCES]);
   for(int a=pos;a<PRF_end && a<pos+rows;a++){
     int y=y0+(a-pos)*row_h;
     String value;
@@ -952,7 +1065,7 @@ const int rows=9,row_h=48,y0=LCD_HEADER_H+4;
 void LCD_Display_about(){
 LCD_Lock lock;
   LCD_State=SCR_ABOUT;   // Update what are we showing on screen
-  LCD_header(Menu_Names[M_ABOUT]);
+  LCD_header(S_ABOUT,Menu_Names[M_ABOUT]);
   LCD_text(PVer,SCREEN_W/2,170,F_LARGE,C_HEAT,lgfx::middle_center);
   LCD_text(PDate,SCREEN_W/2,215,F_MEDIUM,C_TEXT,lgfx::middle_center);
   LCD_text("alejandro.md",SCREEN_W/2,300,F_SMALL,C_MUTED,lgfx::middle_center);
@@ -981,7 +1094,7 @@ boolean is_calibrating=(Program_run_state==PR_CALIBRATE);
     return;
   }
   if(dir) yes=(dir>0);
-  LCD_confirm(Menu_Names[M_PID],is_calibrating ? TXT("Arrêter l'auto-réglage ?","Stop auto-tune?") : TXT("Lancer l'auto-réglage ?","Start auto-tune?"),
+  LCD_confirm(S_PID,Menu_Names[M_PID],is_calibrating ? TXT("Arrêter l'auto-réglage ?","Stop auto-tune?") : TXT("Lancer l'auto-réglage ?","Start auto-tune?"),
               is_calibrating ? "" : TXT("Le four va chauffer pour mesurer sa réaction. Restez à côté.","The kiln will heat up to measure how it reacts. Stay next to it."),yes);
 }
 
@@ -1000,7 +1113,7 @@ static boolean yes=false;
     return;
   }
   if(dir) yes=(dir>0);
-  LCD_confirm(Menu_Names[M_RESTART],TXT("Redémarrer le contrôleur ?","Restart the controller?"),
+  LCD_confirm(S_RESTART,Menu_Names[M_RESTART],TXT("Redémarrer le contrôleur ?","Restart the controller?"),
               LCD_program_active() ? TXT("Attention : la cuisson en cours sera perdue.","Warning: the current firing will be lost.") : "",yes);
 }
 
@@ -1048,7 +1161,7 @@ const char *title=TXT("Paramètres sonde","Probe settings");
         Prefs[PRF_TC_MODULE].value.uint8=module;
         Prefs[PRF_TC_TYPE].value.uint8=type;
         boolean ok=Save_prefs();
-        LCD_message(title,ok ? String(TXT("Enregistré : type ","Saved: type "))+TC_Type_Letters[type]+", "+modules[module]
+        LCD_message(S_SETTINGS,title,ok ? String(TXT("Enregistré : type ","Saved: type "))+TC_Type_Letters[type]+", "+modules[module]
                              : String(TXT("Utilisé maintenant, mais impossible de l'enregistrer : mémoire pleine ?","In use now, but could not be saved: storage full?")),ok ? C_OK : C_ERROR);
         delay(1500);
       }
@@ -1062,7 +1175,7 @@ const char *title=TXT("Paramètres sonde","Probe settings");
     if(!tc_config_ok(module,type)) type=TC_TYPE_K;    // the other modules read only type K
   }else if(tc_config_ok(module,type+dir)) type+=dir;
 
-  LCD_header(title);
+  LCD_header(S_SETTINGS,title);
   for(int a=0;a<2;a++){
     int y=52+a*92;
     boolean sel=(a==line);
@@ -1098,17 +1211,17 @@ String title=Menu_Names[M_CONNECT_WIFI];
 
   LCD_State=SCR_OTHER;
   if(!Prefs[PRF_WIFI_MODE].value.uint8){
-    LCD_message(title,TXT("Le WiFi est désactivé dans les réglages","WiFi is disabled in the preferences"),C_WARN);
+    LCD_message(S_WIFI,title,TXT("Le WiFi est désactivé dans les réglages","WiFi is disabled in the preferences"),C_WARN);
     return;
   }
-  LCD_message(title,TXT("Connexion en cours…","Connecting…"),C_TEXT);
+  LCD_message(S_WIFI,title,TXT("Connexion en cours…","Connecting…"),C_TEXT);
   if(Setup_WiFi()){    // !!! Wifi connection FAILED
     DBG dbgLog(LOG_INFO,"[LCD] WiFi connection failed\n");
-    LCD_message(title,TXT("Échec de connexion WiFi","WiFi connection failed"),C_ERROR);
+    LCD_message(S_WIFI,title,TXT("Échec de connexion WiFi","WiFi connection failed"),C_ERROR);
   }else{
     IPAddress lips;
     Return_Current_IP(lips);
-    LCD_message(title,String(TXT("Connecté : http://","Connected: http://"))+lips.toString(),C_OK);
+    LCD_message(S_WIFI,title,String(TXT("Connecté : http://","Connected: http://"))+lips.toString(),C_OK);
   }
 }
 
