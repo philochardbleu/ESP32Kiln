@@ -95,6 +95,7 @@ typedef enum {
   SCR_PROGRAM,        // selected program step by step, use or delete it
   SCR_QUICK_PROGRAM,  // set manually desire, single program step
   SCR_INFO,           // information and WiFi reconnection
+  SCR_WIFI,           // choice of the WiFi network and its password
   SCR_CONFIRM,        // No/Yes question, the same for everything
   SCR_OTHER,          // messages, a press goes to the menu
   SCR_SETTINGS        // thermocouple and fan settings, in the menu too, opened by holding the button for 5 seconds
@@ -370,8 +371,8 @@ File CSVFile,LOGFile;
 ** Other stuff
 **
 */
-const char *PVer = "ESP32Kiln v2.0";
-const char *PDate = "2026.12.05";
+const char *PVer = "ESP32Kiln v2.1";
+const char *PDate = "2026.12.29";
 
 // If defined debug - do debug, otherwise comment out all debug lines
 #define DBG if(DEBUG)

@@ -1,4 +1,4 @@
-Unreleased
+2.1 (2026.12.29)
 - temperature of the SSR radiator with a DS18B20 on GPIO22, shown on the LCD and sent over MQTT (ssr_temp)
 - fan output on GPIO33, on over SSR_Fan_Temperature (50C by default, 0 = never), off under SSR_Fan_Off_Temperature (45C by default)
 - the LCD has a single settings page (thermocouple, module, fan), in the menu or with a 5 seconds press; the long read-only list is left to the web page
@@ -9,7 +9,11 @@ Unreleased
 - errors shown on the web page
 - fixed: possible restart during a firing if the clock was set by NTP after the start
 - version and origin of the firmware are on the start screen instead of an About screen
-- 11 screens instead of 21: programs are chosen on the start screen, steps and deletion share a page, one No/Yes screen for every confirmation, WiFi reconnection is on the information page
+- WiFi network and password can be set on the LCD: settings page, WiFi. The network is saved once connected
+- fixed: reconnecting the WiFi during a firing set the clock back, which blocked the program
+- fixed: WiFi passwords with # " or \ were cut
+- open WiFi networks (no password) are accepted
+- 12 screens instead of 21: programs are chosen on the start screen, steps and deletion share a page, one No/Yes screen for every confirmation, WiFi reconnection is on the information page
 - new colours on a light background, selection with a colour gradient
 - small screen number next to the WiFi signal, the same as in the manual
 - after boot, the LCD offers the last started program: one press on OK opens the main screen, the next press starts it

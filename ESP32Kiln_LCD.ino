@@ -72,7 +72,7 @@ const char *LCD_State_Names[] = {"-",TXT("Prêt","Ready"),TXT("En cours","Runnin
                                  TXT("Terminé","Ended"),TXT("Attente temp.","Waiting"),TXT("Auto-réglage","Auto-tune")};
 
 // Screen numbers, shown next to the WiFi signal and used by the user's manual: do not renumber, add new ones at the end
-enum { S_BOOT=1, S_START, S_MAIN, S_GRAPH, S_COMMANDS, S_MENU, S_PROGRAM, S_QUICK, S_SETTINGS, S_INFO, S_CONFIRM };
+enum { S_BOOT=1, S_START, S_MAIN, S_GRAPH, S_COMMANDS, S_MENU, S_PROGRAM, S_QUICK, S_SETTINGS, S_INFO, S_CONFIRM, S_WIFI };
 
 #define LCD_HEADER_H 38
 #define LCD_HISTORY 300             // measured temperature samples kept for the graph
@@ -1041,9 +1041,7 @@ boolean wifi=Prefs[PRF_WIFI_MODE].value.uint8;    // enabled in the preferences
       LCD_display_menu();
       return;
     }
-    LCD_toast(TXT("Connexion au WiFi…","Connecting to WiFi…"),C_SET,0);
-    boolean failed=Setup_WiFi();
-    LCD_toast(failed ? TXT("Échec de connexion WiFi","WiFi connection failed") : TXT("WiFi connecté","WiFi connected"),failed ? C_ERROR : C_OK);
+    if(!LCD_connect_wifi()) LCD_toast(TXT("Échec de connexion WiFi","WiFi connection failed"),C_ERROR);
     LCD_Display_info();
     return;
   }
@@ -1081,23 +1079,193 @@ LCD_Lock lock;
 }
 
 
-// Thermocouple and radiator fan settings. First call without arguments: read current values. Everything else is on the web page
-// Turning moves between lines, or changes the value of a line being edited; pressing edits/confirms
+// Restart the WiFi with a message. Returns true if connected to the network of the preferences
 //
-void LCD_Display_settings(int dir=0, boolean pressed=0){
+boolean LCD_connect_wifi(){
+  LCD_toast(String(TXT("Connexion à ","Connecting to "))+Prefs[PRF_WIFI_SSID].value.str+"…",C_SET,0);
+  Restart_WiFi();     // can also "succeed" as an access point
+  if(WiFi.getMode()==WIFI_STA && WiFi.isConnected()){
+    IPAddress lips;
+    Return_Current_IP(lips);
+    LCD_toast(String(TXT("Connecté : http://","Connected: http://"))+lips.toString(),C_OK,3000);
+    return true;
+  }
+  return false;
+}
+
+
+#define LCD_NETWORKS 20             // the strongest ones are kept
+String LCD_net_name[LCD_NETWORKS];
+int LCD_net_rssi[LCD_NETWORKS];
+boolean LCD_net_open[LCD_NETWORKS];
+int LCD_net_count=0;
+
+// Look for networks, the strongest first, each name once
+//
+void LCD_scan_wifi(){
+wifi_mode_t mode=WiFi.getMode();
+
+  LCD_toast(TXT("Recherche des réseaux WiFi…","Looking for WiFi networks…"),C_SET,0);
+  if(mode==WIFI_STA && !WiFi.isConnected()) WiFi.disconnect();   // no scan is possible during a connection attempt
+  int found=WiFi.scanNetworks();
+  LCD_net_count=0;
+  for(int a=0;a<found && LCD_net_count<LCD_NETWORKS;a++){
+    String name=WiFi.SSID(a);
+    boolean known=!name.length();   // hidden network
+    for(int b=0;b<LCD_net_count;b++) if(LCD_net_name[b]==name) known=true;
+    if(known) continue;
+    LCD_net_name[LCD_net_count]=name;
+    LCD_net_rssi[LCD_net_count]=WiFi.RSSI(a);
+    LCD_net_open[LCD_net_count++]=(WiFi.encryptionType(a)==WIFI_AUTH_OPEN);
+  }
+  WiFi.scanDelete();
+  if(WiFi.getMode()!=mode) WiFi.mode(mode);   // scanning turns the client mode on
+}
+
+
+void LCD_Display_settings(int dir, boolean pressed, boolean resume);
+
+// Choice of the WiFi network, then its password. First call without arguments: look for networks
+// Turning moves the selection, pressing chooses a network, or types the selected character
+//
+void LCD_Display_wifi(int dir=0, boolean pressed=0){
 LCD_Lock lock;
-enum { L_TYPE, L_MODULE, L_FAN_ON, L_FAN_OFF, L_SAVE, L_CANCEL };
+const char *pages[]={"abcdefghijklmnopqrstuvwxyz","ABCDEFGHIJKLMNOPQRSTUVWXYZ","0123456789.-_@!?*+=/&$%:;,","#'\"()<>[]{}\\|^~` "};
+const char *tabs[]={"abc","ABC","123","#(["};
+enum { K_DELETE=4, K_CANCEL, K_CONNECT, K_COUNT };    // keys after the characters: 4 pages, then these
+static boolean typing=false;
+static int sel=0,page=0;
+static String ssid,pass;
+
+  LCD_State=SCR_WIFI;
+  if(!dir && !pressed){
+    typing=false;
+    sel=0;
+    pass="";
+    LCD_scan_wifi();
+    for(int a=0;a<LCD_net_count;a++) if(LCD_net_name[a]==Prefs[PRF_WIFI_SSID].value.str) sel=a;
+  }
+
+  int chars=strlen(pages[page]);
+  int count=typing ? chars+K_COUNT : LCD_net_count+2;
+  if(dir) sel=typing ? (sel+dir+count)%count : constrain(sel+dir,0,count-1);    // the keyboard goes round
+
+  boolean connect=false;
+  if(pressed && !typing){
+    if(sel==LCD_net_count){ // look again
+      LCD_Display_wifi();
+      return;
+    }
+    if(sel>LCD_net_count){
+      pass="";
+      LCD_Display_settings(0,0,1);
+      return;
+    }
+    ssid=LCD_net_name[sel];
+    pass="";
+    if(LCD_net_open[sel]) connect=true;
+    else{
+      typing=true;
+      page=sel=0;
+    }
+  }else if(pressed){
+    int key=sel-chars;
+    if(key<0){
+      if(pass.length()<63) pass+=pages[page][sel];
+    }else if(key<K_DELETE){
+      page=key;
+      sel=0;
+    }else if(key==K_DELETE){
+      if(pass.length()) pass.remove(pass.length()-1);
+    }else if(key==K_CANCEL){
+      pass="";
+      LCD_Display_settings(0,0,1);
+      return;
+    }else if(pass.length()<8) LCD_toast(TXT("Un mot de passe WiFi a au moins 8 caractères","A WiFi password has at least 8 characters"),C_WARN);
+    else if(pass[0]==' ' || pass[pass.length()-1]==' ') LCD_toast(TXT("Pas d'espace au début ni à la fin","No space at the start or the end"),C_WARN);   // lost in the preferences file
+    else connect=true;
+  }
+
+  if(connect){
+    if(LCD_refuse_if_active()) return;    // started from the web page meanwhile
+    String old_ssid=Prefs[PRF_WIFI_SSID].value.str, old_pass=Prefs[PRF_WIFI_PASS].value.str;
+    uint8_t old_mode=Prefs[PRF_WIFI_MODE].value.uint8;
+    Change_prefs_value(PrefsName[PRF_WIFI_SSID],ssid);
+    Change_prefs_value(PrefsName[PRF_WIFI_PASS],pass);
+    if(old_mode!=1 && old_mode!=2) Prefs[PRF_WIFI_MODE].value.uint8=1;    // was disabled, or only an access point
+    if(LCD_connect_wifi()){
+      if(!Save_prefs()) LCD_toast(TXT("Connecté, mais non enregistré : mémoire pleine ?","Connected, but not saved: storage full?"),C_ERROR,3000);
+      pass="";
+      LCD_Display_settings(0,0,1);
+      return;
+    }
+    // Keep what worked before
+    Change_prefs_value(PrefsName[PRF_WIFI_SSID],old_ssid);
+    Change_prefs_value(PrefsName[PRF_WIFI_PASS],old_pass);
+    Prefs[PRF_WIFI_MODE].value.uint8=old_mode;
+    LCD_toast(typing ? TXT("Connexion impossible. Vérifiez le mot de passe.","Can't connect. Check the password.") : TXT("Connexion impossible","Can't connect"),C_ERROR,3000);
+    Restart_WiFi();
+  }
+
+  LCD_header(S_WIFI,"WiFi");
+  if(!typing){
+    const int rows=9,row_h=47,y0=LCD_HEADER_H+8;
+    count=LCD_net_count+2;
+    int start=LCD_list_start(sel,count,rows);
+    for(int a=start;a<count && a<start+rows;a++){
+      int y=y0+(a-start)*row_h;
+      if(a==sel) LCD_selection(8,y,SCREEN_W-20,row_h);
+      if(a<LCD_net_count){
+        LCD_text(LCD_fit(LCD_net_name[a],SCREEN_W-80,F_MEDIUM),20,y+row_h/2,F_MEDIUM,C_TEXT);
+        int bars=constrain((LCD_net_rssi[a]+95)/10,1,4);
+        for(int b=0;b<4;b++) lcd->fillRect(SCREEN_W-46+b*6,y+28-b*4,4,4+b*4,b<bars ? C_TEXT : C_OFF);
+      }else LCD_text(a==LCD_net_count ? TXT("Chercher encore","Look again") : TXT("Retour","Return"),20,y+row_h/2,F_MEDIUM,C_MUTED);
+    }
+    LCD_scrollbar(start,count,rows,y0,rows*row_h);
+  }else{
+    chars=strlen(pages[page]);
+    LCD_text(LCD_fit(ssid,SCREEN_W-24,F_MEDIUM),12,58,F_MEDIUM,C_TEXT);
+    lcd->fillSmoothRoundRect(12,76,SCREEN_W-24,46,8,C_PANEL);
+    String shown=pass;    // the end of a long password
+    while(LCD_text_width(shown,F_MEDIUM)>SCREEN_W-54) shown.remove(0,1);
+    int x=22;
+    if(pass.length()) x+=LCD_text_width(shown,F_MEDIUM);
+    LCD_text(pass.length() ? shown : String(TXT("Mot de passe","Password")),pass.length() ? 22 : 30,99,F_MEDIUM,pass.length() ? C_SET : C_MUTED);
+    lcd->fillRect(x+2,84,2,30,C_HEAT);
+    for(int a=0;a<chars;a++){
+      int cx=12+(a%7)*42+22,cy=134+(a/7)*44+20;
+      if(a==sel) LCD_selection(cx-20,cy-20,40,40);
+      char key[2]={pages[page][a],0};
+      if(key[0]==' ') LCD_text(TXT("esp.","spc"),cx,cy,F_SMALL,C_TEXT,lgfx::middle_center);
+      else LCD_text(key,cx,cy,F_MEDIUM,C_TEXT,lgfx::middle_center);
+    }
+    LCD_button_row(tabs,4,sel-chars<4 ? sel-chars : -1,316,44);
+    lcd->fillRect(12+page*76+8,356,52,3,C_HEAT);   // current page
+    const char *keys[]={TXT("Effacer","Delete"),TXT("Annuler","Cancel")};
+    LCD_button_row(keys,2,sel-chars-K_DELETE,368,46);
+    LCD_button(TXT("Se connecter","Connect"),12,422,SCREEN_W-24,48,sel==chars+K_CONNECT);
+  }
+  LCD_send();
+}
+
+
+// Thermocouple, radiator fan and WiFi settings. First call without arguments: read current values. Everything else is on the web page
+// resume: come back from the WiFi screen with the same values. Turning moves between lines, or changes the value of a line being edited; pressing edits/confirms
+//
+void LCD_Display_settings(int dir=0, boolean pressed=0, boolean resume=0){
+LCD_Lock lock;
+enum { L_TYPE, L_MODULE, L_FAN_ON, L_FAN_OFF, L_WIFI, L_SAVE, L_CANCEL };
 const int fan_min=20,fan_max=100;   // useful range for the radiator, C
 static int line=0;
 static boolean edit=false;
 static int module=TC_MAX31856, type=TC_TYPE_K, fan_on=50, fan_off=45;
 const char *modules[]={"MAX6675","MAX31855","MAX31856"};
-const char *labels[]={"Thermocouple","Module",TXT("Ventilateur marche","Fan starts at"),TXT("Ventilateur arrêt","Fan stops at")};
+const char *labels[]={"Thermocouple","Module",TXT("Ventilateur marche","Fan starts at"),TXT("Ventilateur arrêt","Fan stops at"),"WiFi"};
 
   if(LCD_refuse_if_active()) return;   // never change the probe during a firing
   LCD_State=SCR_SETTINGS;
 
-  if(!dir && !pressed){
+  if(!dir && !pressed && !resume){
     line=0;
     edit=false;
     module=Prefs[PRF_TC_MODULE].value.uint8;
@@ -1107,6 +1275,10 @@ const char *labels[]={"Thermocouple","Module",TXT("Ventilateur marche","Fan star
     fan_on=Prefs[PRF_SSR_FAN_TEMP].value.uint16;
     fan_off=Prefs[PRF_SSR_FAN_OFF].value.uint16;
   }else if(pressed){
+    if(line==L_WIFI){
+      LCD_Display_wifi();
+      return;
+    }
     if(line==L_FAN_OFF && !fan_on) edit=false;    // the fan never starts
     else if(line<L_SAVE){
       edit=!edit;
@@ -1125,7 +1297,8 @@ const char *labels[]={"Thermocouple","Module",TXT("Ventilateur marche","Fan star
       LCD_Display_home();
       return;
     }
-  }else if(!edit) line=constrain(line+dir,0,(int)L_CANCEL);
+  }else if(dir && !edit) line=constrain(line+dir,0,(int)L_CANCEL);
+  else if(!dir) ;   // only draw
   else if(line==L_TYPE){
     if(tc_config_ok(module,type+dir)) type+=dir;
   }else if(line==L_MODULE){
@@ -1138,30 +1311,32 @@ const char *labels[]={"Thermocouple","Module",TXT("Ventilateur marche","Fan star
 
   String values[]={String("Type ")+TC_Type_Letters[type],modules[module],
                    fan_on ? String(fan_on)+" °C" : String(TXT("Jamais","Never")),
-                   fan_on ? String(ssr_fan_off_temp(fan_on,fan_off))+" °C" : String("—")};
+                   fan_on ? String(ssr_fan_off_temp(fan_on,fan_off))+" °C" : String("—"),
+                   strlen(Prefs[PRF_WIFI_SSID].value.str) ? LCD_fit(Prefs[PRF_WIFI_SSID].value.str,210,F_MEDIUM) : String(TXT("Choisir","Choose"))};
   LCD_header(S_SETTINGS,Menu_Names[M_PREFERENCES]);
-  for(int a=0;a<4;a++){
-    int y=48+a*56;
+  for(int a=0;a<L_SAVE;a++){
+    int y=46+a*51;
     boolean sel=(a==line);
-    if(sel && !edit) LCD_selection(12,y,SCREEN_W-24,50);
-    else lcd->fillSmoothRoundRect(12,y,SCREEN_W-24,50,8,C_PANEL);
-    LCD_text(labels[a],22,y+25,F_SMALL,C_TEXT);
+    if(sel && !edit) LCD_selection(12,y,SCREEN_W-24,46);
+    else lcd->fillSmoothRoundRect(12,y,SCREEN_W-24,46,8,C_PANEL);
+    LCD_text(labels[a],22,y+23,F_SMALL,C_TEXT);
     int w=LCD_text_width(values[a],F_MEDIUM)+16;
-    if(sel && edit) LCD_selection(SCREEN_W-16-w,y+5,w,40,6);
-    LCD_text(values[a],SCREEN_W-24,y+25,F_MEDIUM,sel ? C_TEXT : C_SET,lgfx::middle_right);
+    if(sel && edit) LCD_selection(SCREEN_W-16-w,y+4,w,38,6);
+    LCD_text(values[a],SCREEN_W-24,y+23,F_MEDIUM,sel ? C_TEXT : C_SET,lgfx::middle_right);
   }
 
   String hint;
   uint32_t color=C_MUTED;
   if(edit) hint=TXT("Tournez pour changer, appuyez pour valider","Turn to change, press to confirm");
   else if(line==L_FAN_ON || line==L_FAN_OFF) hint=TXT("Températures du radiateur du SSR","Temperatures of the SSR radiator");
+  else if(line==L_WIFI) hint=TXT("Appuyez pour choisir le réseau et taper le mot de passe","Press to choose the network and type its password");
   else if(module!=TC_MAX31856){
     hint=TXT("Ce module ne lit que le type K","This module reads only type K");
     color=C_WARN;
   }else hint=String(TXT("Cuisson limitée à ","Firing limited to "))+min(Prefs[PRF_MAX_TEMP].value.uint16,tc_max_temp(module,type))+" °C";
-  LCD_text_wrap(hint,16,282,SCREEN_W-32,2,F_SMALL,color,24);
-  LCD_button(TXT("Enregistrer","Save"),12,352,SCREEN_W-24,54,line==L_SAVE);
-  LCD_button(TXT("Annuler","Cancel"),12,414,SCREEN_W-24,54,line==L_CANCEL);
+  LCD_text_wrap(hint,16,304,SCREEN_W-32,2,F_SMALL,color,24);
+  LCD_button(TXT("Enregistrer","Save"),12,362,SCREEN_W-24,50,line==L_SAVE);
+  LCD_button(TXT("Annuler","Cancel"),12,420,SCREEN_W-24,50,line==L_CANCEL);
   LCD_send();
 }
 

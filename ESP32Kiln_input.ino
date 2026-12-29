@@ -48,6 +48,7 @@ void button_Short_Press(){
   else if(LCD_State==SCR_PROGRAM) LCD_Display_program(0,1);
   else if(LCD_State==SCR_QUICK_PROGRAM) LCD_Display_quick_program(0,2);
   else if(LCD_State==SCR_INFO) LCD_Display_info(0,1);
+  else if(LCD_State==SCR_WIFI) LCD_Display_wifi(0,1);
   else if(LCD_State==SCR_CONFIRM) LCD_Display_confirm(ASK_NONE,0,1);
   else if(LCD_State==SCR_SETTINGS) LCD_Display_settings(0,1);
   else LCD_display_menu();  // if pressed something else - go back to menu
@@ -100,6 +101,7 @@ void Rotate(){
   }else if(LCD_State==SCR_PROGRAM) LCD_Display_program(encoderValue,0);
   else if(LCD_State==SCR_QUICK_PROGRAM) LCD_Display_quick_program(encoderValue,1);
   else if(LCD_State==SCR_INFO) LCD_Display_info(encoderValue,0);
+  else if(LCD_State==SCR_WIFI) LCD_Display_wifi(encoderValue,0);
   else if(LCD_State==SCR_CONFIRM) LCD_Display_confirm(ASK_NONE,encoderValue,0);
   else if(LCD_State==SCR_START) LCD_Display_start(encoderValue,0);
   else if(LCD_State==SCR_SETTINGS) LCD_Display_settings(encoderValue,0);

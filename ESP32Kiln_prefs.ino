@@ -99,7 +99,9 @@ int pos=0;
       line.trim();
       if(!line.length()) continue;         // empty line - skip it
       if(line.startsWith("#")) continue;   // skip every comment line
-      if(pos=line.indexOf("#")){
+      // WiFi name and password can contain #, so there is no comment after them on the same line
+      boolean wifi=line.startsWith(PrefsName[PRF_WIFI_SSID]) || line.startsWith(PrefsName[PRF_WIFI_PASS]);
+      if(!wifi && (pos=line.indexOf("#"))){
         line=line.substring(0,pos);
         line.trim(); // trim again after removing comment
       }

@@ -86,7 +86,7 @@ The screen is used vertically (320x480). If it is upside down, set `LCD_ROTATION
 
 After boot, the screen offers the last started program. Turn to choose another one, press for OK, then press again to start the firing. "Étapes du programme" in the menu shows the selected program step by step and can delete it.
 
-The "Paramètres" page of the menu sets the thermocouple, its module, and the radiator temperatures that start and stop the fan. Holding the encoder button for 5 seconds opens it from any screen. It is not available while the kiln is running. All other preferences are on the web page.
+The "Paramètres" page of the menu sets the thermocouple, its module, the radiator temperatures that start and stop the fan, and the WiFi network with its password. The network is chosen from a list of those found; a hidden one has to be typed in the web page. Holding the encoder button for 5 seconds opens it from any screen. It is not available while the kiln is running. All other preferences are on the web page.
 
 **Never connect SDA-O to GPIO 19**, although it is the usual VSPI MISO pin: here GPIO 19 drives the SSR.
 
