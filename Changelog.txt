@@ -1,12 +1,14 @@
 Unreleased
 - temperature of the SSR radiator with a DS18B20 on GPIO22, shown on the LCD and sent over MQTT (ssr_temp)
-- fan output on GPIO33, on when this radiator is over SSR_Fan_Temperature (50C by default, 0 = never)
+- fan output on GPIO33, on over SSR_Fan_Temperature (50C by default, 0 = never), off under SSR_Fan_Off_Temperature (45C by default)
+- the LCD has a single settings page (thermocouple, module, fan), in the menu or with a 5 seconds press; the long read-only list is left to the web page
 - MAX31856 support with thermocouple type selection (K, J, N, R, S, T, E); module and type are preferences. MAX31855 and MAX6675 still work (type K).
 - programs over the measuring range of the thermocouple are refused, and the cut-off follows this range
 - a failed or unplugged thermocouple stops heating at once and aborts the program with alarm
 - Thermal_Runaway now works (30 minutes in default config), stuck SSR detection, safety checks during PID tuning
 - errors shown on the web page
 - fixed: possible restart during a firing if the clock was set by NTP after the start
+- version and origin of the firmware are on the start screen instead of an About screen
 - small screen number next to the WiFi signal, the same as in the manual
 - after boot, the LCD offers the last started program: one press on OK opens the main screen, the next press starts it
 - thermocouple type and module can be chosen on the LCD: hold the button for 5 seconds

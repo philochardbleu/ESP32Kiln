@@ -27,9 +27,8 @@ void pressed_menu(){
     case M_LIST_PROGRAMS: Load_programs_dir(); LCD_display_programs(); break;
     case M_QUICK_PROGRAM: LCD_Display_quick_program(0,0); break;
     case M_INFORMATIONS: LCD_Display_info(); break;
-    case M_PREFERENCES: LCD_Display_prefs(); break;
+    case M_PREFERENCES: LCD_Display_settings(); break;
     case M_CONNECT_WIFI: LCD_Reconect_WiFi(); break;
-    case M_ABOUT: LCD_Display_about(); break;
     case M_PID: LCD_Display_pid(); break;
     case M_RESTART: LCD_Display_restart(); break;
     default: break;
@@ -113,7 +112,6 @@ void Rotate(){
   }else if(LCD_State==SCR_PROGRAM_SHOW) LCD_Display_program_summary(encoderValue,1);
   else if(LCD_State==SCR_PROGRAM_DELETE) LCD_Display_program_delete(encoderValue,0);
   else if(LCD_State==SCR_PROGRAM_FULL) LCD_Display_program_full(encoderValue);
-  else if(LCD_State==SCR_PREFERENCES) LCD_Display_prefs(encoderValue);
   else if(LCD_State==SCR_QUICK_PROGRAM) LCD_Display_quick_program(encoderValue,1);
   else if(LCD_State==SCR_PID) LCD_Display_pid(encoderValue,0);
   else if(LCD_State==SCR_RESTART) LCD_Display_restart(encoderValue,0);

@@ -73,10 +73,12 @@ int main() {
   memset(d, 0xFF, 9); CHECK(!ds18b20_decode(d, ds));                            // unplugged while reading
 
   // Radiator fan, limit 50C
-  CHECK(!ssr_fan_wanted(false, 50, 50, true) && ssr_fan_wanted(false, 50.1f, 50, false));
-  CHECK(ssr_fan_wanted(true, 45.1f, 50, false) && !ssr_fan_wanted(true, 45, 50, true));
-  CHECK(ssr_fan_wanted(false, NAN, 50, true) && !ssr_fan_wanted(true, NAN, 50, false));   // sensor lost
-  CHECK(!ssr_fan_wanted(true, 90, 0, true) && !ssr_fan_wanted(false, NAN, 0, true));      // disabled
+  CHECK(!ssr_fan_wanted(false, 50, 50, 45, true) && ssr_fan_wanted(false, 50.1f, 50, 45, false));
+  CHECK(ssr_fan_wanted(true, 45.1f, 50, 45, false) && !ssr_fan_wanted(true, 45, 50, 45, true));
+  CHECK(ssr_fan_wanted(false, NAN, 50, 45, true) && !ssr_fan_wanted(true, NAN, 50, 45, false));   // sensor lost
+  CHECK(!ssr_fan_wanted(true, 90, 0, 45, true) && !ssr_fan_wanted(false, NAN, 0, 45, true));      // disabled
+  CHECK(ssr_fan_wanted(true, 31, 50, 30, false) && !ssr_fan_wanted(true, 30, 50, 30, false));  // own stop temperature
+  CHECK(ssr_fan_off_temp(40, 45) == 39 && ssr_fan_off_temp(50, 45) == 45 && ssr_fan_off_temp(0, 45) == 0);
 
   // MAX31855 connected, but MAX6675 chosen: it would read half of the temperature. Has to be noticed before 100C
   uint8_t errors = 0, good = 0; double t;

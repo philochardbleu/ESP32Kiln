@@ -68,7 +68,7 @@ const char *LCD_State_Names[] = {"-",TXT("Prêt","Ready"),TXT("En cours","Runnin
 
 // Screen numbers, shown next to the WiFi signal and used by the user's manual: do not renumber, add new ones at the end
 enum { S_BOOT=1, S_START, S_MAIN, S_GRAPH, S_COMMANDS, S_CONFIRM_START, S_CONFIRM_ABORT, S_MENU, S_PROGRAMS, S_PROGRAM, S_STEPS,
-       S_DELETE, S_QUICK, S_INFO, S_PREFS, S_WIFI, S_ABOUT, S_PID, S_RESTART, S_SETTINGS, S_REFUSED };
+       S_DELETE, S_QUICK, S_INFO, S_SETTINGS, S_WIFI, S_PID, S_RESTART, S_REFUSED };
 
 #define LCD_HEADER_H 38
 #define LCD_HISTORY 300             // measured temperature samples kept for the graph
@@ -295,14 +295,17 @@ boolean LCD_refuse_if_active(const String &title){
 }
 
 
-// Start screens: name of the firmware and what is going on
+// Start screen: name, version and origin of the firmware, and what is going on
 //
 void load_msg(const char *msg){
 LCD_Lock lock;
   lcd->fillScreen(C_BG);
   LCD_text(String(S_BOOT),SCREEN_W-12,LCD_HEADER_H/2,F_SMALL,C_MUTED,lgfx::middle_right);
-  LCD_text(PVer,SCREEN_W/2,190,F_LARGE,C_HEAT,lgfx::middle_center);
-  LCD_text(LCD_fit(msg,SCREEN_W-16,F_MEDIUM),SCREEN_W/2,260,F_MEDIUM,C_TEXT,lgfx::middle_center);
+  LCD_text(PVer,SCREEN_W/2,140,F_LARGE,C_HEAT,lgfx::middle_center);
+  LCD_text(PDate,SCREEN_W/2,182,F_MEDIUM,C_TEXT,lgfx::middle_center);
+  LCD_text(LCD_fit(msg,SCREEN_W-16,F_MEDIUM),SCREEN_W/2,270,F_MEDIUM,C_TEXT,lgfx::middle_center);
+  LCD_text("alejandro.md",SCREEN_W/2,400,F_SMALL,C_MUTED,lgfx::middle_center);
+  LCD_text("github.com/amd989/ESP32Kiln",SCREEN_W/2,426,F_SMALL,C_MUTED,lgfx::middle_center);
   LCD_send();
 }
 
@@ -1026,54 +1029,6 @@ wifi_mode_t mode=WiFi.getMode();
 }
 
 
-// Display currently loaded preferences on LCD screen
-//
-void LCD_Display_prefs(int dir=0){
-LCD_Lock lock;
-static int pos=1;
-const int rows=9,row_h=48,y0=LCD_HEADER_H+4;
-
-  LCD_State=SCR_PREFERENCES;
-  if(!dir) pos=1;
-  pos=constrain(pos+dir,1,max(1,(int)PRF_end-rows));
-
-  LCD_header(S_PREFS,Menu_Names[M_PREFERENCES]);
-  for(int a=pos;a<PRF_end && a<pos+rows;a++){
-    int y=y0+(a-pos)*row_h;
-    String value;
-    switch(Prefs[a].type){
-      case STRING: value=Prefs[a].value.str ? Prefs[a].value.str : ""; break;
-      case UINT8: value=String(Prefs[a].value.uint8); break;
-      case UINT16: value=String(Prefs[a].value.uint16); break;
-      case INT16: value=String(Prefs[a].value.int16); break;
-      case INT32: value=String(Prefs[a].value.int32); break;
-      case VFLOAT: value=String(Prefs[a].value.vfloat,2); break;
-      default: value="—"; break;
-    }
-    if(strstr(PrefsName[a],"Pass") && value.length() && Prefs[a].type==STRING) value="••••••";
-    if((a-pos)%2==0) lcd->fillRect(0,y,SCREEN_W-8,row_h,C_PANEL);
-    LCD_text(LCD_fit(PrefsName[a],SCREEN_W-28,F_SMALL),12,y+14,F_SMALL,C_MUTED);
-    LCD_text(LCD_fit(value,SCREEN_W-28,F_SMALL),12,y+35,F_SMALL,C_TEXT);
-  }
-  LCD_scrollbar(pos-1,PRF_end-1,rows,y0,rows*row_h);
-  LCD_send();
-}
-
-
-// Display about screen
-//
-void LCD_Display_about(){
-LCD_Lock lock;
-  LCD_State=SCR_ABOUT;   // Update what are we showing on screen
-  LCD_header(S_ABOUT,Menu_Names[M_ABOUT]);
-  LCD_text(PVer,SCREEN_W/2,170,F_LARGE,C_HEAT,lgfx::middle_center);
-  LCD_text(PDate,SCREEN_W/2,215,F_MEDIUM,C_TEXT,lgfx::middle_center);
-  LCD_text("alejandro.md",SCREEN_W/2,300,F_SMALL,C_MUTED,lgfx::middle_center);
-  LCD_text("github.com/amd989/ESP32Kiln",SCREEN_W/2,326,F_SMALL,C_MUTED,lgfx::middle_center);
-  LCD_send();
-}
-
-
 // Display PID tuning screen
 //
 void LCD_Display_pid(int dir=0, boolean pressed=0){
@@ -1088,6 +1043,9 @@ boolean is_calibrating=(Program_run_state==PR_CALIBRATE);
       if(is_calibrating) CalibrateAbort();
       else if(LCD_refuse_if_active(Menu_Names[M_PID])) return;
       else CalibrateInit();
+    }else{
+      LCD_Display_home();
+      return;
     }
     LCD_Main=MAIN_VIEW1;
     LCD_display_main_view();
@@ -1130,18 +1088,19 @@ LCD_Lock lock;
 }
 
 
-// Thermocouple settings. First call without arguments: read current values
+// Thermocouple and radiator fan settings. First call without arguments: read current values. Everything else is on the web page
 // Turning moves between lines, or changes the value of a line being edited; pressing edits/confirms
 //
 void LCD_Display_settings(int dir=0, boolean pressed=0){
 LCD_Lock lock;
-static int line=0;          // 0 = type, 1 = module, 2 = save, 3 = cancel
+enum { L_TYPE, L_MODULE, L_FAN_ON, L_FAN_OFF, L_SAVE, L_CANCEL };
+const int fan_min=20,fan_max=100;   // useful range for the radiator, C
+static int line=0;
 static boolean edit=false;
-static int module=TC_MAX31856, type=TC_TYPE_K;
+static int module=TC_MAX31856, type=TC_TYPE_K, fan_on=50, fan_off=45;
 const char *modules[]={"MAX6675","MAX31855","MAX31856"};
-const char *labels[]={TXT("Type de thermocouple","Thermocouple type"),TXT("Module de lecture","Reading module")};
-const char *names[]={TXT("Enregistrer","Save"),TXT("Annuler","Cancel")};
-const char *title=TXT("Paramètres sonde","Probe settings");
+const char *labels[]={"Thermocouple","Module",TXT("Ventilateur marche","Fan starts at"),TXT("Ventilateur arrêt","Fan stops at")};
+const char *title=Menu_Names[M_PREFERENCES];
 
   if(LCD_refuse_if_active(title)) return;   // never change the probe during a firing
   LCD_State=SCR_SETTINGS;
@@ -1153,43 +1112,65 @@ const char *title=TXT("Paramètres sonde","Probe settings");
     type=Prefs[PRF_TC_TYPE].value.uint8;
     if(module>=TC_MODULE_end) module=TC_MAX31856;   // unreadable in the preferences file
     if(!tc_config_ok(module,type)) type=TC_TYPE_K;
+    fan_on=Prefs[PRF_SSR_FAN_TEMP].value.uint16;
+    fan_off=Prefs[PRF_SSR_FAN_OFF].value.uint16;
   }else if(pressed){
-    if(line<2) edit=!edit;
-    else{
+    if(line==L_FAN_OFF && !fan_on) edit=false;    // the fan never starts
+    else if(line<L_SAVE){
+      edit=!edit;
+      if(!edit && fan_on) fan_off=ssr_fan_off_temp(fan_on,fan_off);
+    }else{
       LCD_State=SCR_OTHER;
-      if(line==2){
+      if(line==L_SAVE){
         Prefs[PRF_TC_MODULE].value.uint8=module;
         Prefs[PRF_TC_TYPE].value.uint8=type;
+        Prefs[PRF_SSR_FAN_TEMP].value.uint16=fan_on;
+        Prefs[PRF_SSR_FAN_OFF].value.uint16=fan_off;
         boolean ok=Save_prefs();
-        LCD_message(S_SETTINGS,title,ok ? String(TXT("Enregistré : type ","Saved: type "))+TC_Type_Letters[type]+", "+modules[module]
-                             : String(TXT("Utilisé maintenant, mais impossible de l'enregistrer : mémoire pleine ?","In use now, but could not be saved: storage full?")),ok ? C_OK : C_ERROR);
+        LCD_message(S_SETTINGS,title,ok ? TXT("Enregistré","Saved")
+                             : TXT("Utilisé maintenant, mais impossible de l'enregistrer : mémoire pleine ?","In use now, but could not be saved: storage full?"),ok ? C_OK : C_ERROR);
         delay(1500);
       }
       LCD_Main=MAIN_VIEW1;
-      LCD_display_main_view();
+      LCD_Display_home();
       return;
     }
-  }else if(!edit) line=constrain(line+dir,0,3);
-  else if(line==1){
+  }else if(!edit) line=constrain(line+dir,0,(int)L_CANCEL);
+  else if(line==L_TYPE){
+    if(tc_config_ok(module,type+dir)) type+=dir;
+  }else if(line==L_MODULE){
     module=constrain(module+dir,0,TC_MODULE_end-1);
     if(!tc_config_ok(module,type)) type=TC_TYPE_K;    // the other modules read only type K
-  }else if(tc_config_ok(module,type+dir)) type+=dir;
+  }else if(line==L_FAN_ON){   // below the range: 0 = never
+    if(!fan_on) fan_on=(dir>0) ? fan_min : 0;
+    else fan_on=(fan_on+dir<fan_min) ? 0 : min(fan_on+dir,fan_max);
+  }else fan_off=constrain(fan_off+dir,fan_min-5,fan_on-1);
 
+  String values[]={String("Type ")+TC_Type_Letters[type],modules[module],
+                   fan_on ? String(fan_on)+" °C" : String(TXT("Jamais","Never")),
+                   fan_on ? String(ssr_fan_off_temp(fan_on,fan_off))+" °C" : String("—")};
   LCD_header(S_SETTINGS,title);
-  for(int a=0;a<2;a++){
-    int y=52+a*92;
+  for(int a=0;a<4;a++){
+    int y=48+a*56;
     boolean sel=(a==line);
-    lcd->fillSmoothRoundRect(12,y,SCREEN_W-24,84,8,(sel && !edit) ? C_HEAT : C_PANEL);
-    LCD_text(labels[a],26,y+20,F_SMALL,(sel && !edit) ? C_BG : C_MUTED);
-    if(sel && edit) lcd->fillSmoothRoundRect(20,y+36,SCREEN_W-40,42,6,C_HEAT);
-    LCD_text(a ? String(modules[module]) : String(TXT("Type ","Type "))+TC_Type_Letters[type],SCREEN_W/2,y+57,F_MEDIUM,sel ? C_BG : C_SET,lgfx::middle_center);
+    lcd->fillSmoothRoundRect(12,y,SCREEN_W-24,50,8,(sel && !edit) ? C_HEAT : C_PANEL);
+    LCD_text(labels[a],22,y+25,F_SMALL,(sel && !edit) ? C_BG : C_TEXT);
+    int w=LCD_text_width(values[a],F_MEDIUM)+16;
+    if(sel && edit) lcd->fillSmoothRoundRect(SCREEN_W-16-w,y+5,w,40,6,C_HEAT);
+    LCD_text(values[a],SCREEN_W-24,y+25,F_MEDIUM,sel ? C_BG : C_SET,lgfx::middle_right);
   }
-  LCD_text(String(TXT("Température maximale : ","Maximum temperature: "))+min(Prefs[PRF_MAX_TEMP].value.uint16,tc_max_temp(module,type))+" °C",16,254,F_SMALL,C_TEXT);
-  if(edit) LCD_text_wrap(TXT("Tournez pour changer, appuyez pour valider","Turn to change, press to confirm"),16,274,SCREEN_W-32,2,F_SMALL,C_MUTED,24);
-  else if(module!=TC_MAX31856) LCD_text_wrap(TXT("Ce module ne lit que le type K","This module reads only type K"),16,274,SCREEN_W-32,2,F_SMALL,C_WARN,24);
-  else LCD_text_wrap(TXT("Choisissez le type marqué sur votre sonde","Choose the type marked on your probe"),16,274,SCREEN_W-32,2,F_SMALL,C_MUTED,24);
-  LCD_button(names[0],12,346,SCREEN_W-24,56,line==2);
-  LCD_button(names[1],12,410,SCREEN_W-24,56,line==3);
+
+  String hint;
+  uint32_t color=C_MUTED;
+  if(edit) hint=TXT("Tournez pour changer, appuyez pour valider","Turn to change, press to confirm");
+  else if(line==L_FAN_ON || line==L_FAN_OFF) hint=TXT("Températures du radiateur du SSR","Temperatures of the SSR radiator");
+  else if(module!=TC_MAX31856){
+    hint=TXT("Ce module ne lit que le type K","This module reads only type K");
+    color=C_WARN;
+  }else hint=String(TXT("Cuisson limitée à ","Firing limited to "))+min(Prefs[PRF_MAX_TEMP].value.uint16,tc_max_temp(module,type))+" °C";
+  LCD_text_wrap(hint,16,282,SCREEN_W-32,2,F_SMALL,color,24);
+  LCD_button(TXT("Enregistrer","Save"),12,352,SCREEN_W-24,54,line==L_SAVE);
+  LCD_button(TXT("Annuler","Cancel"),12,414,SCREEN_W-24,54,line==L_CANCEL);
   LCD_send();
 }
 

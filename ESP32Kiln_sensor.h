@@ -175,13 +175,16 @@ inline bool ds18b20_decode(const uint8_t *d, float &temp) {
   return true;
 }
 
-#define SSR_FAN_HYSTERESIS 5    // fan stops that much (C) below the limit
+// Temperature that stops the fan: at least 1C below the one that starts it, whatever was typed in the preferences
+inline uint16_t ssr_fan_off_temp(uint16_t limit, uint16_t off) {
+  return off < limit ? off : (limit ? limit - 1 : 0);
+}
 
 // Should the radiator fan run? on - is it running now, firing - can the SSR be heating
-inline bool ssr_fan_wanted(bool on, float temp, uint16_t limit, bool firing) {
+inline bool ssr_fan_wanted(bool on, float temp, uint16_t limit, uint16_t off, bool firing) {
   if (!limit) return false;
   if (temp != temp) return firing;    // NAN: sensor does not answer - cool blindly as long as the SSR can heat up
-  return on ? temp > (float)limit - SSR_FAN_HYSTERESIS : temp > limit;
+  return on ? temp > ssr_fan_off_temp(limit, off) : temp > limit;
 }
 
 

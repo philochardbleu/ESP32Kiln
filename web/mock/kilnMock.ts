@@ -75,6 +75,7 @@ const DEFAULT_PREFS: Record<string, string | number> = {
   Thermocouple_Module: 2,
   Thermocouple_Type: 3,
   SSR_Fan_Temperature: 50,
+  SSR_Fan_Off_Temperature: 45,
   DBG_Serial: 1,
   DBG_Syslog: 0,
   DBG_Syslog_Srv: "",
