@@ -631,6 +631,13 @@ void Program_Loop(void *parameter)
       // Update temperature readout
       Update_TemperatureA();
 
+#ifdef SSR_TEMP_PIN
+      Update_SSR_temp();
+#endif
+#ifdef SSR_FAN_PIN
+      Control_SSR_fan();
+#endif
+
       // Check if there is Alarm ON - if so, lower time and call STOP
       if (ALARM_countdown > 0)
       {

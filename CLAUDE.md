@@ -75,6 +75,7 @@ Hardware pins are `#define`d at the top of [ESP32Kiln.h](ESP32Kiln.h):
 - **VSPI** → LCD (MOSI=23, CLK=18, CS=5, DC=25, RST=4; no MISO, GPIO19 is the SSR)
 - **HSPI** → thermocouple modules (MOSI=13, MISO=12, CLK=14, CS=27 primary, CS=15 secondary)
 - Relays: SSR=GPIO19, EMR=GPIO21, Alarm=GPIO26
+- DS18B20 on the SSR radiator: GPIO22 (`ssr_temp`), radiator fan: GPIO33 (`SSR_Fan_Temperature`). By the owner's choice, no alarm or abort on this temperature
 - Encoder: Button=GPIO32, S1=GPIO35, S2=GPIO34
 
 Runtime config is in `data/etc/pidkiln.conf` (INI format). Edit this file before running `ESP32 Sketch Data Upload`. Key settings:

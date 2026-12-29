@@ -34,8 +34,28 @@ const int MAX_Prog_File_Size=10240;  // maximum file size (bytes) that can be up
 //#define MAXCS2  15    // same SPI - 2nd device CS-15 (comment out if no second thermocouple)
 #define MAXCS2_MODULE TC_MAX31855   // second (housing) module - it can be other then the first one, always with type K
 
+// DS18B20 on the SSR radiator, 3 wires, 4.7k between data and 3.3V. Reported on the LCD and MQTT, and drives the fan below. No alarm, no abort.
+// Comment out to remove it, for example if you need this pin for SSR2. Harmless when the sensor is not connected
+#define SSR_TEMP_PIN 22
+#if defined(SSR_TEMP_PIN) && defined(SSR2_RELAY_PIN)
+#if SSR_TEMP_PIN == SSR2_RELAY_PIN
+#error "SSR_TEMP_PIN and SSR2_RELAY_PIN use the same pin"
+#endif
+#endif
+
+// Fan on the SSR radiator, through a transistor: HIGH when the radiator is over SSR_Fan_Temperature
+#ifdef SSR_TEMP_PIN
+#define SSR_FAN_PIN 33      // comment out if you need this pin for the power meter
+#endif
+
 // If you have power meter - uncoment this
 //#define ENERGY_MON_PIN 33       // if you don't use - comment out
+
+#if defined(SSR_FAN_PIN) && defined(ENERGY_MON_PIN)
+#if SSR_FAN_PIN == ENERGY_MON_PIN
+#error "SSR_FAN_PIN and ENERGY_MON_PIN use the same pin"
+#endif
+#endif
 
 #define ALARM_PIN 26        // Pin goes high on abort
 uint16_t ALARM_countdown=0; // countdown in seconds to stop alarm
@@ -46,6 +66,9 @@ uint16_t ALARM_countdown=0; // countdown in seconds to stop alarm
 // Temperature & PID variables
 double int_temp=20, kiln_temp=20, case_temp=20;
 double set_temp, pid_out;
+float ssr_temp=NAN;           // SSR radiator, NAN = no valid readout
+bool ssr_fan=false;           // radiator fan is commanded on
+bool ssr_temp_seen=false;     // DS18B20 has answered at least once since start
 float temp_incr=0;
 #define PID_WINDOW_DIVIDER 1
 unsigned long windowStartTime;
@@ -300,6 +323,7 @@ typedef enum { // program menu positions
   PRF_ERROR_GRACE_COUNT,
   PRF_TC_MODULE,
   PRF_TC_TYPE,
+  PRF_SSR_FAN_TEMP,   // radiator temperature that starts the fan, 0 = never
 
   PRF_DBG_SERIAL,
   PRF_DBG_SYSLOG,
@@ -323,7 +347,7 @@ const char *PrefsName[]={
 "NTP_Server1","NTP_Server2","NTP_Server3","GMT_Offset_sec","Daylight_Offset_sec","Initial_Date","Initial_Time",
 "PID_Algorithm", "PID_Window","PID_Kp","PID_Ki","PID_Kd","PID_POE","PID_Temp_Threshold", "PID_MeasureInterval",
 "LOG_Window","LOG_Files_Limit",
-"MIN_Temperature","MAX_Temperature","MAX_Housing_Temperature","Thermal_Runaway","Alarm_Timeout","MAX31855_Error_Grace_Count","Thermocouple_Module","Thermocouple_Type",
+"MIN_Temperature","MAX_Temperature","MAX_Housing_Temperature","Thermal_Runaway","Alarm_Timeout","MAX31855_Error_Grace_Count","Thermocouple_Module","Thermocouple_Type","SSR_Fan_Temperature",
 "DBG_Serial","DBG_Syslog","DBG_Syslog_Srv","DBG_Syslog_Port",
 "MQTT_Server","MQTT_Port","MQTT_Username","MQTT_Password","MQTT_Topic","MQTT_Interval","MQTT_Control",
 };
