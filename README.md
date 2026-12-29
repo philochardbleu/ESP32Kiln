@@ -230,12 +230,33 @@ Library | Version | Remark
 
 PID AutoTune is not in this list: it is part of the sketch (`ESP32Kiln_autotune.h` and `.cpp`). A `PID_AutoTune_v0` library already installed can stay, it is not used.
 
-- Install the tool that uploads the `data` folder: [arduino-spiffs-upload](https://github.com/espx-cz/arduino-spiffs-upload) for Arduino IDE 2, or the [ESP32FS plugin](https://github.com/me-no-dev/arduino-esp32fs-plugin) for Arduino IDE 1.8 (drop it to "/home/username/Arduino/tools").
 - For production use, disable serial debug in PIDKiln.ino - set it on false (''#define DEBUG false'')
 - Select the board "ESP32 Wrover Module" and the partition scheme "Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)". The partitions.csv file of this project replaces that scheme: it gives two application slots of 1.6 MB (updates over the network keep working) and 832 KB of SPIFFS, on 4 MB of flash. The menu choice is only needed because the default one refuses programs over 1.2 MB. The program must stay under 1 638 400 bytes.
 - Compile and upload, over USB the first time: a network update can't change the partition table. Changing it erases the stored programs, logs and preferences, so save them before if you are upgrading.
 - Open data/etc/pidkiln.conf and edit your WiFi credentials (if you want to use) and, if you want, some additional parameters.
-- Upload sketch data (from data directory) to ESP32 SPIFFS: in Arduino IDE 2 press Ctrl+Shift+P, then "Upload SPIFFS to Pico/ESP8266/ESP32"; in Arduino IDE 1.8 use Tools->ESP32 Sketch Data Upload.
+- Send the `data` folder (web pages, programs, preferences) to the board with the commands below. They use two tools installed with the ESP32 board package. This erases the programs, logs and preferences stored on the board.
+
+Do not use the "Upload SPIFFS" plugins of the Arduino IDE ([arduino-spiffs-upload](https://github.com/espx-cz/arduino-spiffs-upload), [ESP32FS](https://github.com/me-no-dev/arduino-esp32fs-plugin)): they ignore the partitions.csv file of the project and take the "Minimal SPIFFS" sizes of the board package, 128 KB: they write an incomplete copy of the folder, at the wrong address.
+
+Close the serial monitor and replace `COM3` with the port shown in the Arduino IDE. The address and the size are those of the `spiffs` line of partitions.csv.
+
+Windows: open the project folder in the Explorer, type `powershell` in the address bar, press Enter, then paste:
+
+```powershell
+$tools = "$env:LOCALAPPDATA/Arduino15/packages/esp32/tools"
+$mkspiffs = (Get-ChildItem "$tools/mkspiffs/*/mkspiffs.exe" | Select-Object -Last 1).FullName
+$esptool = (Get-ChildItem "$tools/esptool_py/*/esptool.exe" | Select-Object -Last 1).FullName
+& $mkspiffs -c data -p 256 -b 4096 -s 0xD0000 "$env:TEMP/spiffs.bin"
+& $esptool --chip esp32 --port COM3 --baud 460800 write-flash 0x330000 "$env:TEMP/spiffs.bin"
+```
+
+Linux (on macOS the tools are in `~/Library/Arduino15`), from the project folder:
+
+```sh
+tools=~/.arduino15/packages/esp32/tools
+$tools/mkspiffs/*/mkspiffs -c data -p 256 -b 4096 -s 0xD0000 /tmp/spiffs.bin
+$tools/esptool_py/*/esptool --chip esp32 --port /dev/ttyUSB0 --baud 460800 write-flash 0x330000 /tmp/spiffs.bin
+```
 
 ## MQTT and Home Assistant
 
