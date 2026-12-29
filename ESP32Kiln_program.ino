@@ -4,6 +4,7 @@
 */
 #include <PID_v1.h>
 #include <SPI.h>
+#include <Preferences.h>
 
 // Other variables
 //
@@ -202,6 +203,41 @@ File dir,file;
     Programs_DIR[s].sel=1;
   }
   return 0;
+}
+
+
+// Remember the last started program over a restart. Kept in NVS, so uploading new SPIFFS data does not erase it
+//
+void Save_last_program(const char *name){
+char path[32+MAX_PROGNAME];
+Preferences nvs;
+
+  if(!name) return;
+  snprintf(path,sizeof(path),"%s/%s",PRG_Directory,name);
+  if(!SPIFFS.exists(path)) return;    // quick program - there is no file to load next time
+  if(!nvs.begin("kiln",false)) return;
+  if(nvs.getString("last_prog","")!=name) nvs.putString("last_prog",name);
+  nvs.end();
+}
+
+
+// Load list of programs and select the last started one, or the first one if it's gone
+//
+void Select_last_program(){
+Preferences nvs;
+String last;
+
+  if(Load_programs_dir() || !Programs_DIR_size) return;
+  if(!nvs.begin("kiln",true)) return;   // nothing saved yet
+  last=nvs.getString("last_prog","");
+  nvs.end();
+  for(int a=0;a<Programs_DIR_size;a++)
+    if(last==Programs_DIR[a].filename){
+      int sel=Find_selected_program();
+      if(sel>=0) Programs_DIR[sel].sel=0;
+      Programs_DIR[a].sel=1;
+      return;
+    }
 }
 
 
@@ -535,6 +571,7 @@ void START_Program(){
     Init_log_file();
     Add_log_line();
   }
+  Save_last_program(Program_run_name);
 }
 
 

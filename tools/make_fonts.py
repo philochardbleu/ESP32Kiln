@@ -18,7 +18,7 @@ roboto, condensed = sys.argv[1:3]
 FONTS = [  # name, file, variation axes, pixel size, characters
     ("LCD_font_small", roboto, [500, 100], 18, TEXT),
     ("LCD_font_medium", roboto, [500, 100], 23, TEXT),
-    ("LCD_font_large", roboto, [600, 100], 34, " 0123456789+-—.:/%°Chmin" + "ESP32Kiln v"),
+    ("LCD_font_large", roboto, [600, 100], 34, ASCII + "°—"),
     ("LCD_font_huge", condensed, [600], 112, "0123456789-"),
 ]
 
