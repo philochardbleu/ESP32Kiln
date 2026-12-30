@@ -42,7 +42,7 @@ All `.ino` files compile as a **single Arduino sketch**. `ESP32Kiln.h` is the sh
 | [ESP32Kiln_addons.ino](ESP32Kiln_addons.ino) | Thermocouple module reads over HSPI (MAX31856/MAX31855/MAX6675), relay control (SSR/EMR) |
 | [ESP32Kiln_sensor.h](ESP32Kiln_sensor.h) | Sensor data decoding, temperature limits, heating supervision — no Arduino dependency, tested by `test/run.sh` |
 | [ESP32Kiln_input.ino](ESP32Kiln_input.ino) | Rotary encoder interrupt handler, button detection |
-| [ESP32Kiln_net.ino](ESP32Kiln_net.ino) | WiFi setup, NTP sync, OTA initialization |
+| [ESP32Kiln_net.ino](ESP32Kiln_net.ino) | WiFi setup, NTP sync, updates from the Arduino IDE (`OTA_loop()`) |
 | [ESP32Kiln_prefs.ino](ESP32Kiln_prefs.ino) | INI-format config file read/write from SPIFFS |
 | [ESP32Kiln_logs.ino](ESP32Kiln_logs.ino) | CSV log file creation, rotation, index generation |
 | [ESP32Kiln_mqtt.ino](ESP32Kiln_mqtt.ino) | MQTT reporting, commands and Home Assistant discovery, in its own task |
@@ -56,6 +56,7 @@ All `.ino` files compile as a **single Arduino sketch**. `ESP32Kiln.h` is the sh
 - **Async HTTP server**: non-blocking, runs on separate core/task
 - **MQTT task** (core 1): all broker traffic; exchanges only a snapshot and a pending command with the program task (`mqtt_loop()`)
 - **Encoder ISR**: interrupt-driven, updates LCD state
+- **Updates** (ArduinoOTA in the program task, `/api/flash` in the HTTP task): an update and a running kiln exclude each other. Anything that starts heating must go through `Claim_run()`, anything that writes the flash partitions through `Claim_update()`
 
 The watchdog timer is explicitly disabled in `setup()` to prevent false resets from AsyncTCP.
 

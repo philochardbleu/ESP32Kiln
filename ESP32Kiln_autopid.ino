@@ -27,7 +27,10 @@ void CalibrateInit()
     Program_error = 0;
     TempA_errors = TempB_errors = 0;
     pid_out = 0;    // autotuner takes current output as its starting point
-    Program_run_state = PR_CALIBRATE;
+    if (!Claim_run(PR_CALIBRATE)) {
+        Program_error = PR_ERR_UPDATE;
+        return;
+    }
     measureInterval = Prefs[PRF_PID_MEASURE_INTERVAL].value.uint16;
     tuner_id = Prefs[PRF_PID_ALGORITHM].value.uint8;
     set_temp = 300;

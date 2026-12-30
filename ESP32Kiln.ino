@@ -160,9 +160,6 @@ void setup() {
       
       sprintf(msg,"IP : %s",lips.toString().c_str());
       load_msg(msg);
-
-      // Setup OTA
-      setup_OTA("ESP32Kiln");
     }
   }else{
     // If we don't have Internet - assume there is no time set
@@ -180,6 +177,9 @@ void setup() {
 
   // Setup all sensors - before program module, which starts reading them right away
   Setup_Addons();
+
+  // Updates over the network - served by the program module
+  Setup_OTA();
 
   // Setup program module
   Program_Setup();

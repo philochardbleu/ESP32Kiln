@@ -138,6 +138,7 @@ int pos=0;
 void Prefs_updated_hook(){
 
   mqtt_reload_config();
+  OTA_reload=true;
 
   // We have running program - update PID parameters
   if(Program_active()){
@@ -341,26 +342,4 @@ char tmp[30];
       default:
         break;
     }
-}
-
-bool setup_OTA(const char* hostname) {
-  
-  DBG dbgLog(LOG_INFO, "OTA setup \n");  
-  // For OTA - Use your own device identifying name (in Constants.h)
-  ArduinoOTA.setHostname(hostname); 
-  ArduinoOTA.onStart([]() {
-    String type;
-    if (ArduinoOTA.getCommand() == U_FLASH) {
-      type = "sketch";
-    } else { // U_FS
-      type = "filesystem";
-    }
-
-    // NOTE: if updating FS this would be the place to unmount FS using FS.end()
-    Serial.println("Start updating " + type);
-    DBG dbgLog(LOG_INFO, "[OTA] Start updating: %s \n", type);
-  });
-
-  ArduinoOTA.begin();
-  return true;
 }

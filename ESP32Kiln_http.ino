@@ -7,9 +7,6 @@
 #include <ESPAsyncWebServer.h>
 #include <Update.h>
 
-// Flag to use from web update to reboot the ESP
-bool shouldReboot = false;
-
 // Create AsyncWebServer and WebSocket
 AsyncWebServer server(80);
 AsyncWebSocket ws("/ws");
@@ -73,8 +70,8 @@ bool validate_token(const char *token) {
   return false;
 }
 
-// Extract Bearer token from request, validate it
-bool api_auth(AsyncWebServerRequest *request) {
+// Extract Bearer token from request, validate it. Does not answer: for upload handlers, called before the end of the request
+bool api_token_ok(AsyncWebServerRequest *request) {
   if (request->hasHeader("Authorization")) {
     String auth = request->header("Authorization");
     if (auth.startsWith("Bearer ")) {
@@ -82,6 +79,12 @@ bool api_auth(AsyncWebServerRequest *request) {
       if (validate_token(token.c_str())) return true;
     }
   }
+  return false;
+}
+
+// Same, and answer 401 if it's not valid
+bool api_auth(AsyncWebServerRequest *request) {
+  if (api_token_ok(request)) return true;
   request->send(401, "application/json", "{\"error\":\"Unauthorized\"}");
   return false;
 }
@@ -591,33 +594,65 @@ void api_get_chart_data(AsyncWebServerRequest *request) {
   send_json(request, 200, json);
 }
 
-// Firmware update handler
-void api_handle_flash(AsyncWebServerRequest *request, const String& filename, size_t index, uint8_t *data, size_t len, bool final) {
-  if (!index) {
+/*
+** Firmware update: api_flash_upload() gets the file piece by piece, api_flash() answers once everything has arrived
+*/
+AsyncWebServerRequest *Flash_request = NULL;  // the request allowed to write - only one at a time
+bool Flash_done = false;                      // written and checked, waiting for the restart
+String Flash_error;
+
+// End of the request that was writing - forget what was written, unless it was complete
+void api_flash_release(AsyncWebServerRequest *request) {
+  if (Flash_request != request) return;
+  Flash_request = NULL;
+  if (Flash_done) return;   // the controller restarts
+  Update.abort();
+  Update_running = false;
+}
+
+void api_flash_upload(AsyncWebServerRequest *request, const String& filename, size_t index, uint8_t *data, size_t len, bool final) {
+  if (!index && !Flash_request) {
+    // Before the first byte is written. If refused, the rest of the file is ignored and api_flash() tells why
+    if (!api_token_ok(request) || !Claim_update()) return;
+    Flash_request = request;
+    Flash_done = false;
+    Flash_error = "";
+    request->onDisconnect([request]() { api_flash_release(request); });   // connection lost in the middle
+
     DBG dbgLog(LOG_INFO, "[HTTP] Beginning firmware update\n");
     int cmd = (filename.indexOf("spiffs") > -1) ? U_SPIFFS : U_FLASH;
-    if (!Update.begin(UPDATE_SIZE_UNKNOWN, cmd)) {
-      Update.printError(Serial);
-    }
+    if (!Update.begin(UPDATE_SIZE_UNKNOWN, cmd)) Flash_error = Update.errorString();
   }
+  if (Flash_request != request || Flash_done || Flash_error.length()) return;
 
-  if (Update.write(data, len) != len) {
-    Update.printError(Serial);
+  if (Update.write(data, len) != len) Flash_error = Update.errorString();
+  else if (final) {
+    if (Update.end(true)) Flash_done = true;
+    else Flash_error = Update.errorString();
   }
+}
 
-  if (final) {
-    AsyncWebServerResponse *response = request->beginResponse(200, "application/json", "{\"ok\":true}");
-    response->addHeader("Connection", "close");
-    request->send(response);
-    delay(1000);
-    if (!Update.end(true)) {
-      Update.printError(Serial);
-    } else {
-      DBG Serial.println("[HTTP] Update complete");
-      DBG Serial.flush();
-      Restart_ESP();
-    }
+// POST /api/flash
+void api_flash(AsyncWebServerRequest *request) {
+  if (Flash_request != request) {   // nothing was written
+    if (!api_auth(request)) return;
+    if (Program_active()) send_json(request, 409, "{\"error\":\"The kiln is running, update refused\"}");
+    else if (Update_running) send_json(request, 409, "{\"error\":\"Another update is in progress\"}");
+    else send_json(request, 400, "{\"error\":\"Nothing was updated, try again\"}");
+    return;
   }
+  if (!Flash_done) {
+    DBG dbgLog(LOG_ERR, "[HTTP] Update failed: %s\n", Flash_error.c_str());
+    send_json(request, 500, "{\"error\":\"Update failed: " + json_escape(Flash_error) + "\"}");
+    api_flash_release(request);
+    return;
+  }
+  DBG dbgLog(LOG_INFO, "[HTTP] Update complete\n");
+  AsyncWebServerResponse *response = request->beginResponse(200, "application/json", "{\"ok\":true}");
+  response->addHeader("Connection", "close");
+  request->send(response);
+  OTA_restart_at = millis() + 1500;
+  OTA_restart_wanted = true;      // done by the program task
 }
 
 /*
@@ -696,7 +731,9 @@ void handle_ws_message(AsyncWebSocketClient *client, uint8_t *data, size_t len) 
 
   // Don't call program functions directly from AsyncTCP task.
   // Set a flag that the FreeRTOS program loop picks up safely.
-  if (action == "start") {
+  if (Update_running && action == "start") {
+    ok = false; error = "Update in progress";
+  } else if (action == "start") {
     if (Program_run_state == PR_PAUSED) ws_pending_cmd = WS_CMD_RESUME;
     else if (Program_run_state == PR_READY) ws_pending_cmd = WS_CMD_START;
     else { ok = false; error = "No program ready"; }
@@ -803,14 +840,7 @@ static bool ready = false;
   server.on("/api/lcd-screenshot", HTTP_GET, api_get_lcd_screenshot);
 
   // API: Flash firmware
-  server.on("/api/flash", HTTP_POST,
-    [](AsyncWebServerRequest *request) {
-      if (!api_auth(request)) return;
-    },
-    [](AsyncWebServerRequest *request, const String& filename, size_t index, uint8_t *data, size_t len, bool final) {
-      api_handle_flash(request, filename, index, data, len, final);
-    }
-  );
+  server.on("/api/flash", HTTP_POST, api_flash, api_flash_upload);
 
   server.onNotFound([](AsyncWebServerRequest *request) {
     String url = request->url();

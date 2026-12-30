@@ -258,6 +258,17 @@ $tools/mkspiffs/*/mkspiffs -c data -p 256 -b 4096 -s 0xD0000 /tmp/spiffs.bin
 $tools/esptool_py/*/esptool --chip esp32 --port /dev/ttyUSB0 --baud 460800 write-flash 0x330000 /tmp/spiffs.bin
 ```
 
+## Updates over the network
+
+After the first upload over USB, the program can be updated in two ways. Programs, logs and preferences are kept.
+
+- Arduino IDE: choose `ESP32Kiln` in Tools->Port (network ports), then upload. The password is the one of the web page (`Auth_Password`). With an empty `Auth_Password` this way is disabled.
+- Web page: Flash Firmware, with the `ESP32Kiln.ino.bin` file made by Sketch->Export Compiled Binary. You have to be logged in. A file with "spiffs" in its name replaces the data partition instead: programs, logs and preferences are lost.
+
+Both are refused while the kiln is running (also paused or during PID tuning): the network port disappears from the Arduino IDE, and the web page answers "The kiln is running, update refused". A program can't be started during an update.
+
+The default password, `hotashell`, is public: change `Auth_Password` in the Preferences page.
+
 ## MQTT and Home Assistant
 
 Fill in the "MQTT / Home Assistant" part of the Preferences page: broker address, username and password. The kiln appears by itself in Home Assistant, as a device named "Four".
