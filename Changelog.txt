@@ -1,7 +1,14 @@
 2.1 (2026.12.29)
+- preferences, WiFi, programs and logs have their own partition: sending the data folder (web pages) again no longer erases them. Its preferences and programs are only copied at the first start. The partition table changes: install once over USB, this last time erases the board
+- a power cut or a full disk while saving can't lose the preferences any more
+- the oldest logs are deleted when there is no place left for the next program
 - updates over the network need the password of the web page (Auth_Password), from the Arduino IDE and from the web page, and are refused while the kiln is running or tuning its PID. A program can't be started during an update
 - fixed: the web page never got the answer after an update, and errors were not shown
 - fixed: updates from the Arduino IDE did not work if the WiFi was connected after the start
+- the main screen shows the difference between the kiln and the set temperature instead of the set temperature
+- the start button of the main screen becomes a stop button during the firing, with a No/Yes confirmation
+- the start screen stays 2 seconds, whatever the WiFi does: the connection goes on in the background
+- setting the clock over the network during a program no longer changes the length of its steps
 - temperature of the SSR radiator with a DS18B20 on GPIO22, shown on the LCD and sent over MQTT (ssr_temp)
 - fan output on GPIO33, on over SSR_Fan_Temperature (50C by default, 0 = never), off under SSR_Fan_Off_Temperature (45C by default)
 - the LCD has a single settings page (thermocouple, module, fan), in the menu or with a 5 seconds press; the long read-only list is left to the web page

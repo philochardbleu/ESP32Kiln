@@ -1,7 +1,13 @@
-# ESP32Kiln, 4 MB flash: two 1.6 MB application slots (updates over the network) and 832 KB of SPIFFS
+# ESP32Kiln, 4 MB flash: two 1.6 MB application slots (updates over the network) and two SPIFFS
+#   www    - web pages, plus the preferences and programs copied at the first start. Replaced by the data image
+#   spiffs - preferences, programs and logs of the user. Only the firmware writes here
+# www must stay the first one: the updater of the ESP32 package always takes the first SPIFFS of this table.
+# spiffs stops 4 KB before the end of the flash on purpose: with the full size, the end of the single SPIFFS
+# of older versions would be taken for a valid filesystem, instead of being formatted.
 # Name,   Type, SubType, Offset,   Size
 nvs,      data, nvs,     0x9000,   0x5000
 otadata,  data, ota,     0xe000,   0x2000
 app0,     app,  ota_0,   0x10000,  0x190000
 app1,     app,  ota_1,   0x1A0000, 0x190000
-spiffs,   data, spiffs,  0x330000, 0xD0000
+www,      data, spiffs,  0x330000, 0x60000
+spiffs,   data, spiffs,  0x390000, 0x6F000

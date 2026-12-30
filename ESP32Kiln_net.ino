@@ -8,6 +8,8 @@
 
 // Other variables
 //
+volatile boolean WiFi_boot_running=false;   // connection started by setup(), in its own task
+volatile boolean WiFi_boot_cancel=false;    // the LCD needs the WiFi: give up
 
 // Print local time to serial
 void printLocalTime(){
@@ -118,6 +120,7 @@ boolean Start_WiFi_CLIENT(){
   for(byte a=0; a<max_retries; a++){
     delay(1500);
     if (WiFi.status() == WL_CONNECTED) return 0;
+    if (WiFi_boot_cancel) break;
     DBG dbgLog(LOG_INFO,"[NET] Connecting to AP WiFi... %d/%d\n",a+1,Prefs[PRF_WIFI_RETRY_CNT].value.uint8);
   }
 
@@ -145,6 +148,7 @@ struct tm timeinfo;
         initSysLog();
         return 0;    // all is ok - connected
       }else if(Prefs[PRF_WIFI_MODE].value.uint8==2) return err;  // not connected and won't try be AP
+      if(WiFi_boot_cancel) return 1;
     }
     // Now we try to be AP - if previous failed or not configured
 
@@ -163,6 +167,7 @@ struct tm timeinfo;
 // Perform WiFi restart - usually when something does not work right - reinitialize it (perhaps preferences has changed)
 //
 boolean Restart_WiFi(){
+  WiFi_boot_stop();
   STOP_WebServer();
   delay(100);
   Disable_WiFi();
@@ -190,6 +195,11 @@ void Setup_OTA(){
       return;
     }
     ArduinoOTA_owner=true;
+    if(ArduinoOTA.getCommand()!=U_FLASH && !Web_partition_updatable()){
+      DBG dbgLog(LOG_ERR,"[OTA] Refused, old partition table: this would erase the preferences and programs\n");
+      Update.abort();
+      return;
+    }
     Disable_SSR();
     Disable_EMR();
     DBG dbgLog(LOG_INFO,"[OTA] Start updating: %s\n",ArduinoOTA.getCommand()==U_FLASH ? "sketch" : "filesystem");
@@ -232,4 +242,30 @@ static boolean listening=false;
     ArduinoOTA_owner=false;
     Update_running=false;
   }
+}
+
+
+// First connection, in the background: the kiln can be used at once, also when the network is missing
+//
+void WiFi_boot_task(void *parameter){
+  Setup_WiFi();     // then OTA_loop() opens the updates over the network by itself
+  WiFi_boot_running=false;
+  vTaskDelete(NULL);
+}
+
+void WiFi_boot_start(){
+  WiFi_boot_running=true;
+  if(xTaskCreatePinnedToCore(WiFi_boot_task,"wifi_boot",8192,NULL,1,NULL,1)!=pdPASS) WiFi_boot_running=false;   // core 1 - heater control runs on core 0
+}
+
+
+// To be called before touching the WiFi from another task. Waits for the first connection to end, or to give up (1.5s at most)
+// Returns true if it was interrupted
+//
+boolean WiFi_boot_stop(){
+  if(!WiFi_boot_running) return false;
+  WiFi_boot_cancel=true;
+  while(WiFi_boot_running) delay(20);
+  WiFi_boot_cancel=false;
+  return WiFi.getMode()==WIFI_OFF;
 }
