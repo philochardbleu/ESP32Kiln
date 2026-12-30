@@ -7,6 +7,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
+import { toast } from "sonner";
 import { KilnWebSocket, type KilnState, type AckMessage } from "@/lib/websocket";
 
 const DEFAULT_STATE: KilnState = {
@@ -114,7 +115,10 @@ export function KilnProvider({ children }: { children: ReactNode }) {
         clearHistory();
       }
     });
-    const unsub2 = ws.onAck(setLastAck);
+    const unsub2 = ws.onAck((ack) => {
+      setLastAck(ack);
+      if (!ack.ok) toast.error(ack.error || "Command refused");
+    });
     ws.connect();
 
     return () => {
@@ -126,12 +130,15 @@ export function KilnProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const sendCommand = useCallback((action: string) => {
+    if (!wsRef.current?.sendCommand(action)) {
+      toast.error("Not connected to the kiln: command not sent");
+      return;
+    }
     if (action === "start") {
       setTempHistory([]);
       firstTsRef.current = 0;
       clearHistory();
     }
-    wsRef.current?.sendCommand(action);
   }, []);
 
   return (

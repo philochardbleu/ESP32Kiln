@@ -762,8 +762,10 @@ void Program_Loop(void *parameter)
     }
 
     // Process WebSocket commands in the program task context
-    if (ws_pending_cmd != WS_CMD_NONE) {
-      switch (ws_pending_cmd) {
+    // Free the place first: starting a program takes time (log files), and an abort sent meanwhile must not be lost
+    WS_COMMAND ws_cmd = ws_pending_cmd.exchange(WS_CMD_NONE);
+    if (ws_cmd != WS_CMD_NONE) {
+      switch (ws_cmd) {
         case WS_CMD_START:  START_Program(); break;
         case WS_CMD_RESUME: RESUME_Program(); break;
         case WS_CMD_PAUSE:  PAUSE_Program(); break;
@@ -771,7 +773,6 @@ void Program_Loop(void *parameter)
         case WS_CMD_ABORT:  ABORT_Program(PR_ERR_USER_ABORT); break;
         default: break;
       }
-      ws_pending_cmd = WS_CMD_NONE;
     }
 
     // MQTT commands and data for the MQTT task

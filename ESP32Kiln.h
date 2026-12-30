@@ -1,3 +1,4 @@
+#include <atomic>
 #include <PID_v1.h>
 #include <Syslog.h>
 #include <map>
@@ -431,7 +432,7 @@ typedef enum {
   WS_CMD_STOP,
   WS_CMD_ABORT
 } WS_COMMAND;
-volatile WS_COMMAND ws_pending_cmd = WS_CMD_NONE;
+std::atomic<WS_COMMAND> ws_pending_cmd(WS_CMD_NONE);
 
 /*
 ** Updates over the network (Arduino IDE or web page)

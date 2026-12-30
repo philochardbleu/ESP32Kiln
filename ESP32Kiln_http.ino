@@ -31,7 +31,7 @@ void generate_token(char *buf) {
   buf[TOKEN_LENGTH] = '\0';
 }
 
-// Create a new session, returns token pointer or NULL if full
+// Create a new session, returns token pointer. 128 random bits from the board's generator, never in the code nor in a file
 const char* create_session() {
   unsigned long now_ms = millis();
   // Expire old sessions first
@@ -50,7 +50,14 @@ const char* create_session() {
       return sessions[i].token;
     }
   }
-  return NULL;
+  // All in use: replace the one unused for the longest time, so nobody is kept away from the stop button
+  int old = 0;
+  for (int i = 1; i < MAX_SESSIONS; i++) {
+    if (now_ms - sessions[i].last_active > now_ms - sessions[old].last_active) old = i;
+  }
+  generate_token(sessions[old].token);
+  sessions[old].last_active = now_ms;
+  return sessions[old].token;
 }
 
 // Validate token, returns true if valid (and refreshes last_active)
@@ -366,75 +373,79 @@ void api_get_program_file(AsyncWebServerRequest *request) {
   }
 }
 
-// Manage program upload (reuses validation logic from original)
-void api_handle_upload(AsyncWebServerRequest *request, String filename, size_t index, uint8_t *data, size_t len, bool final) {
-  static File newFile;
-  static boolean abort_upload = false;
-  String tmp = String(PRG_Directory);
-  tmp.concat("/");
-  tmp.concat(filename.c_str());
+/*
+** Program upload: api_program_upload() keeps the file in memory, api_program_save() checks it, writes it and answers
+*/
+struct PROGRAM_UPLOAD {
+  const char *error;
+  bool complete;
+  char name[MAX_PROGNAME];
+  size_t len;
+  uint8_t data[MAX_Prog_File_Size];
+};
 
-  if (abort_upload) {
-    abort_upload = false;
-    if (newFile) delete_file(newFile);
-    request->client()->abort();
+void api_program_upload(AsyncWebServerRequest *request, String filename, size_t index, uint8_t *data, size_t len, bool final) {
+  PROGRAM_UPLOAD *up = (PROGRAM_UPLOAD*)request->_tempObject;   // freed with the request
+  if (!up) {
+    if (index || !api_token_ok(request)) return;    // not logged in: nothing is kept, api_program_save() answers
+    up = (PROGRAM_UPLOAD*)malloc(sizeof(PROGRAM_UPLOAD));
+    if (!up) return;
+    request->_tempObject = up;
+    up->error = NULL;
+    up->complete = false;
+    up->len = 0;
+    up->name[0] = '\0';
+    if (filename.length() >= MAX_PROGNAME) up->error = "Filename too long";
+    else {
+      strcpy(up->name, filename.c_str());
+      if (!strlen(up->name) || !valid_filename(up->name) || filename == "index.html") up->error = "Invalid filename";
+    }
+  }
+  if (up->error || up->complete) return;
+
+  if (up->len + len > MAX_Prog_File_Size) {
+    up->error = "File too large";
     return;
   }
-
-  if (len + index > MAX_Prog_File_Size) {
-    send_json(request, 406, "{\"error\":\"File too large\"}");
-    abort_upload = true;
-    return;
-  }
-
-  if (!index) {
-    if (request->hasHeader("Content-Length")) {
-      const AsyncWebHeader* h = request->getHeader("Content-Length");
-      if (h->value().toInt() > MAX_Prog_File_Size) {
-        send_json(request, 406, "{\"error\":\"File too large\"}");
-        abort_upload = true;
-        return;
-      }
-    }
-    if (tmp.length() > MAX_FILENAME) {
-      send_json(request, 406, "{\"error\":\"Filename too long\"}");
-      abort_upload = true;
-      return;
-    }
-    char tmp_filename[MAX_PROGNAME];
-    strcpy(tmp_filename, filename.c_str());
-    if (!valid_filename(tmp_filename) || filename.compareTo("index.html") == 0) {
-      send_json(request, 406, "{\"error\":\"Invalid filename\"}");
-      abort_upload = true;
-      return;
-    }
-    if (newFile) newFile.close();
-    newFile = SPIFFS.open(tmp.c_str(), "w");
-  }
-
   for (size_t i = 0; i < len; i++) {
     if (!check_valid_chars(data[i])) {
-      send_json(request, 400, "{\"error\":\"Invalid characters in file\"}");
-      delete_file(newFile);
-      abort_upload = true;
+      up->error = "Invalid characters in file";
       return;
-    } else {
-      newFile.write(data[i]);
     }
   }
+  memcpy(up->data + up->len, data, len);
+  up->len += len;
+  if (final) up->complete = true;
+}
 
-  if (final) {
-    newFile.flush();
-    newFile.close();
-    char fname[MAX_PROGNAME];
-    strcpy(fname, filename.c_str());
-    uint8_t err = Load_program(fname);
-    if (err) {
-      delete_file(newFile = SPIFFS.open(tmp.c_str(), "r"));
-      send_json(request, 400, "{\"error\":\"Invalid program structure\"}");
-    } else {
-      send_json(request, 200, "{\"ok\":true}");
-    }
+// POST /api/programs/upload
+void api_program_save(AsyncWebServerRequest *request) {
+  if (!api_auth(request)) return;
+
+  PROGRAM_UPLOAD *up = (PROGRAM_UPLOAD*)request->_tempObject;
+  if (!up || (!up->error && !up->complete)) {
+    send_json(request, 400, "{\"error\":\"No file received\"}");
+    return;
+  }
+  if (up->error) {
+    send_json(request, 400, String("{\"error\":\"") + up->error + "\"}");
+    return;
+  }
+
+  String path = String(PRG_Directory) + "/" + up->name;
+  File f = SPIFFS.open(path.c_str(), "w");
+  if (f) {
+    f.write(up->data, up->len);
+    f.close();
+  }
+  if (!File_has_size(path.c_str(), up->len)) {
+    SPIFFS.remove(path.c_str());
+    send_json(request, 500, "{\"error\":\"Not saved, storage full?\"}");
+  } else if (Load_program(up->name)) {
+    SPIFFS.remove(path.c_str());
+    send_json(request, 400, "{\"error\":\"Invalid program structure\"}");
+  } else {
+    send_json(request, 200, "{\"ok\":true}");
   }
 }
 
@@ -617,6 +628,7 @@ void api_flash_upload(AsyncWebServerRequest *request, const String& filename, si
     Flash_request = request;
     Flash_done = false;
     Flash_error = "";
+    request->client()->setRxTimeout(30);    // seconds. The default, 3, is short when the flash is slow to erase
     request->onDisconnect([request]() { api_flash_release(request); });   // connection lost in the middle
 
     DBG dbgLog(LOG_INFO, "[HTTP] Beginning firmware update\n");
@@ -761,10 +773,14 @@ void handle_ws_message(AsyncWebSocketClient *client, uint8_t *data, size_t len) 
   client->text(ack);
 }
 
+// The commands of the kiln go through the WebSocket: accept only a logged in page. A browser can't add
+// an Authorization header here, so the token is in the address: /ws?token=...
+bool ws_token_ok(AsyncWebServerRequest *request) {
+  return request->hasParam("token") && validate_token(request->getParam("token")->value().c_str());
+}
+
 void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
   if (type == WS_EVT_CONNECT) {
-    // WS auth relies on the SPA requiring login before loading.
-    // REST API endpoints still validate Bearer tokens independently.
     DBG dbgLog(LOG_INFO, "[WS] Client %u connected\n", client->id());
   } else if (type == WS_EVT_DISCONNECT) {
     DBG dbgLog(LOG_INFO, "[WS] Client %u disconnected\n", client->id());
@@ -803,6 +819,7 @@ static bool ready = false;
 
   // WebSocket
   ws.onEvent(onWsEvent);
+  ws.handleHandshake(ws_token_ok);
   server.addHandler(&ws);
 
   // API: Login (no auth required)
@@ -823,10 +840,7 @@ static bool ready = false;
 
   // API: Programs
   server.on("/api/programs", HTTP_GET, api_get_programs);
-  server.on("/api/programs/upload", HTTP_POST, [](AsyncWebServerRequest *request) {
-    if (!api_auth(request)) return;
-    send_json(request, 200, "{\"ok\":true}");
-  }, api_handle_upload);
+  server.on("/api/programs/upload", HTTP_POST, api_program_save, api_program_upload);
 
   // API: Logs
   server.on("/api/logs", HTTP_GET, api_get_logs);

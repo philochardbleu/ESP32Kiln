@@ -1,4 +1,8 @@
 2.1 (2026.12.29)
+- the commands of the web page (start, pause, stop, abort), its live readings and the upload of a program are only accepted with the random string (128 bits) given by the board at login. Before, any device of the network could send them
+- the web page tells when a command was refused or not sent, and goes back to the login when the board has restarted. It also notices within 15 seconds that the kiln does not answer any more
+- fixed: an abort or a stop sent just after a start, while the log files were being created, was lost (LCD and web page)
+- fixed: a wrong program file was announced as uploaded
 - preferences, WiFi, programs and logs have their own partition: sending the data folder (web pages) again no longer erases them. Its preferences and programs are only copied at the first start. The partition table changes: install once over USB, this last time erases the board
 - a power cut or a full disk while saving can't lose the preferences any more
 - the oldest logs are deleted when there is no place left for the next program

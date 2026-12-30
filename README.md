@@ -278,7 +278,11 @@ After the first upload over USB, the program can be updated in two ways. Program
 
 Both are refused while the kiln is running (also paused or during PID tuning): the network port disappears from the Arduino IDE, and the web page answers "The kiln is running, update refused". A program can't be started during an update.
 
-The default password, `hotashell`, is public: change `Auth_Password` in the Preferences page.
+## Who can command the kiln
+
+The web page asks for a login. The board then creates a random string of 128 bits (32 characters), only for this browser: without it, start, pause, stop, abort, the live readings, the programs and the updates are refused. It is never stored in the code nor in the flash. It ends after 24 hours without use, or when the board restarts: log in again.
+
+The string is only as safe as the password that gives it. The default password, `hotashell`, is public: change `Auth_Password` in the Preferences page.
 
 ## MQTT and Home Assistant
 
