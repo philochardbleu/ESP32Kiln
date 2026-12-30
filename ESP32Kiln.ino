@@ -103,8 +103,6 @@ char c;
 // Main setup that invokes other subsetups to initialize other modules
 //
 void setup() {
-  char msg[MAX_CHARS_PL];
-
   // Before anything else - make sure we are not heating
   Setup_Relays();
 
@@ -138,36 +136,13 @@ void setup() {
   
   // Setup function for LCD display from ESP32Kiln_LCD.ino
   Setup_LCD();
+  unsigned long start_screen=millis();
 
   // Setup input devices
   Setup_Input();
   
-  DBG dbgLog(LOG_DEBUG,"WiFi mode: %d, Retry count: %d, is wifi enabled: %d\n",Prefs[PRF_WIFI_MODE].value.uint8,Prefs[PRF_WIFI_RETRY_CNT].value.uint8,Prefs[PRF_WIFI_SSID].type);
-  
-  // Connect to WiFi if enabled
-  if(Prefs[PRF_WIFI_MODE].value.uint8){ // If we want to have WiFi
-    strcpy(msg,TXT("Connexion WiFi…","Connecting WiFi…"));
-    load_msg(msg);
-    if(Setup_WiFi()){    // !!! Wifi connection FAILED
-      DBG dbgLog(LOG_ERR,"[MAIN] WiFi connection failed\n");
-      strcpy(msg,TXT("Échec de connexion WiFi","WiFi connection failed"));
-      load_msg(msg);
-    }else{
-      IPAddress lips;
-     
-      Return_Current_IP(lips); 
-      DBG Serial.println(lips); // Print ESP32 Local IP Address
-      
-      sprintf(msg,"IP : %s",lips.toString().c_str());
-      load_msg(msg);
-    }
-  }else{
-    // If we don't have Internet - assume there is no time set
-    Setup_start_date(); // in ESP32Kiln_net
-    Disable_WiFi();
-    strcpy(msg,TXT("Démarré, sans WiFi","Started, no WiFi"));
-    load_msg(msg);
-  }
+  // Clock for the logs and the programs, until the network gives the real time. Kept after a simple restart
+  if(time(NULL)<1600000000L) Setup_start_date(); // in ESP32Kiln_net
 
   // Loads logs index
   Load_LOGS_Dir();
@@ -187,11 +162,14 @@ void setup() {
   // Setup MQTT reporting (does nothing until MQTT_Server is set)
   Setup_MQTT();
 
-  // Leave the last start message (IP address) readable, then let the operator choose a program
-  delay(2000);
+  // The start screen stays 2 seconds, then the operator can choose a program
   Select_last_program();
+  while(millis()-start_screen<START_SCREEN_MS) delay(10);
   LCD_Display_home();
   LCD_ready=true;
+
+  // Connecting can take half a minute, or never work: nothing waits for it
+  WiFi_boot_start();
 }
 
 

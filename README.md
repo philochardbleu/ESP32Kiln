@@ -84,7 +84,7 @@ not connected | 9 - SDA-O
 
 The screen is used vertically (320x480). If it is upside down, set `LCD_ROTATION` to 2 in ESP32Kiln.h.
 
-After boot, the screen offers the last started program. Turn to choose another one, press for OK, then press again to start the firing. "Étapes du programme" in the menu shows the selected program step by step and can delete it.
+After boot, the screen offers the last started program. Turn to choose another one, press for OK, then press again to start the firing. The start screen lasts 2 seconds: the WiFi connects in the background, and the kiln can be used without it. During the firing, the same press stops it, after a No/Yes confirmation. The triangle on the main screen is the difference with the set temperature: -16 means 16°C too cold. "Étapes du programme" in the menu shows the selected program step by step and can delete it.
 
 The "Paramètres" page of the menu sets the thermocouple, its module, the radiator temperatures that start and stop the fan, and the WiFi network with its password. The network is chosen from a list of those found; a hidden one has to be typed in the web page. Holding the encoder button for 5 seconds opens it from any screen. It is not available while the kiln is running. All other preferences are on the web page.
 

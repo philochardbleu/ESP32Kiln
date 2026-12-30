@@ -44,6 +44,7 @@ void button_Short_Press(){
   if(LCD_State==SCR_MENU) pressed_menu();
   else if(LCD_State==SCR_MAIN_VIEW && LCD_Main==MAIN_VIEW3) LCD_display_mainv3(0,2);
   else if(LCD_State==SCR_MAIN_VIEW && LCD_press_starts()) LCD_start_program();
+  else if(LCD_State==SCR_MAIN_VIEW && LCD_press_stops()) LCD_stop_program();
   else if(LCD_State==SCR_START) LCD_Display_start(0,1);
   else if(LCD_State==SCR_PROGRAM) LCD_Display_program(0,1);
   else if(LCD_State==SCR_QUICK_PROGRAM) LCD_Display_quick_program(0,2);

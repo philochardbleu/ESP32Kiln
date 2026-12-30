@@ -55,7 +55,9 @@ All `.ino` files compile as a **single Arduino sketch**. `ESP32Kiln.h` is the sh
 - **Timer ISR** (`onTimer()`, 500ms): samples thermocouples, runs PID, toggles SSR relay
 - **FreeRTOS program task**: state machine waiting on semaphore, executes firing program steps
 - **Async HTTP server**: non-blocking, runs on separate core/task
+- **WiFi boot task** (core 1): first connection, started at the end of `setup()`, nothing waits for it. Call `WiFi_boot_stop()` before touching the WiFi from elsewhere
 - **MQTT task** (core 1): all broker traffic; exchanges only a snapshot and a pending command with the program task (`mqtt_loop()`)
+- **Time**: NTP can set the clock during a firing. Anything that controls the firing uses `Uptime()` or `millis()`, never `time()`; `Clock_check()` moves the dates shown
 - **Encoder ISR**: interrupt-driven, updates LCD state
 - **Updates** (ArduinoOTA in the program task, `/api/flash` in the HTTP task): an update and a running kiln exclude each other. Anything that starts heating must go through `Claim_run()`, anything that writes the flash partitions through `Claim_update()`
 
