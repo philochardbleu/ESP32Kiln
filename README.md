@@ -60,7 +60,7 @@ MAX31855 comparing to more available MAX6675, is better choice since it allow us
 The LCD is a 3.5" 320x480 IPS panel with an ST7796S driver, on SPI. It works with 3,3V logic, like the ESP32. Screens are drawn in the PSRAM of the WROVER module, then only what has changed is sent to the LCD.
 
 Relays - Main relay is SSR (Solid State Relay) type. It's because we need to switch it fast and often - SSR can do it, but it will get hot, so make sure you have good radiator. Also if you are going to use cheap Chinese knock offs, make sure it's rated twice the output current of your heater(s).
-All relays may fail, and they may fail in closed (conductive) state. Because of it, I've also implemented second stage EMR (Electromechanical Relay) relay in case of SSR failure. It's mechanical, so it won't get hot too much. This will allow to turn off the kiln, in case of SSR failure, with EMR (and other way around too). This additional relay (SLA-05VDC-SL-C) is optional.
+All relays may fail, and they may fail in closed (conductive) state. Because of it, I've also implemented second stage EMR (Electromechanical Relay) relay in case of SSR failure. It's mechanical, so it won't get hot too much. This will allow to turn off the kiln, in case of SSR failure, with EMR (and other way around too). This additional relay (SLA-05VDC-SL-C) is optional, and off by default in the firmware (see "Relays").
 
 Initially for kiln housing temperature readout I wanted to use thermistors, but since I've already had MAX31855 connected (and it costs 2$), using additional one requires only 1 new GPIO on ESP. Without hassle to provide reference voltage etc. Low temperature thermocouples are also darn cheap.
 
@@ -127,7 +127,7 @@ MAX31856 | K, J, N, R, S, T, E | K 1350, J 1180, N 1280, R and S 1745, T 380, E 
 MAX31855 | K | 1350
 MAX6675 | K | 1000
 
-These are limits of the electronics, your thermocouple itself may stand less. `MAX_Temperature` applies too, the lower one wins, and going over it aborts the firing: keep some margin for overshoot. Type B is not offered, because MAX31856 can't measure it below 250C. Extension wire and connectors have to be of the same type as the thermocouple.
+These are limits of the electronics, your thermocouple itself may stand less. `MAX_Temperature` (1200°C by default) applies too, and the lower one wins: hotter programs are refused. A firing is aborted when the kiln is 10°C over the highest temperature of its program. Type B is not offered, because MAX31856 can't measure it below 250C. Extension wire and connectors have to be of the same type as the thermocouple.
 
 Optional second module for housing temperature (always type K) shares the same wires, with CS on 15: uncomment `MAXCS2` and set `MAXCS2_MODULE` in ESP32Kiln.h.
 
@@ -161,13 +161,21 @@ ESP32	| SSR
 GND	| GND
 19**    | IN
 
+The pins are not driven while the ESP32 starts and GPIO 19 has no internal pull resistor: put 10k between GPIO 19 and GND, so nothing can turn the SSR on at power up. This is a must if the SSR is driven through a transistor.
+
+Second relay (optional, off by default): without it, the ESP32 can't cut the power if the SSR fails closed. The firmware then only raises the alarm and asks, on the LCD and in Home Assistant, to cut the power at the main switch. After a firing it goes on watching the temperature: 50°C of rise with the heater off is reported as a stuck SSR. The last protection is then the thermostat of the kiln, to be set about 20°C over the highest temperature of each program: it opens the contactor, and this also turns the ESP32 off.
+
+A firing never starts again by itself. If it was cut by a power failure, a restart or an error, the LCD says so at the next start, until a program is loaded again.
+
+To use this relay, uncomment `EMR_RELAY_PIN` in ESP32Kiln.h:
+
 ESP32   | EMR (SLA-05VDC-SL-C)
 --------|----------------
 GND     | GND
 21      | IN
 5-48V*  | VCC
 
-EMR is closed only while a program (or PID tuning) is running. It opens at the end, on any abort and when ESP32 restarts. If this relay hands the kiln over to its own manual regulator, that regulator has to be set to off/zero before every firing - otherwise opening the relay does not stop the heating.
+It is closed only while a program (or PID tuning) is running. It opens at the end, on any abort and when ESP32 restarts. This does not suit a contact placed in the holding circuit of a contactor that powers the ESP32 itself: the power would go off before a firing could start. The program has to be adapted for that.
 
 (*) Do not connect 5V from ESP - use external source. This can be any 5V-48V power supply with around 1W power.
 
@@ -206,7 +214,7 @@ GPIO 34 and 35 have no internal pull-up: the encoder module needs its own (10k t
 
 ## Power consideration
 
-Preferably you should power your PIDKiln device with regulated 5V. This way you can power ESP32 board through VIN (do not use VIN and USB at once!) pin and use 5V to directly power EMR relay (around 185mA) and LCD backlight (depends of brightness).
+Preferably you should power your PIDKiln device with regulated 5V. This way you can power ESP32 board through VIN (do not use VIN and USB at once!) pin and use 5V to directly power the optional EMR relay (around 185mA) and LCD backlight (depends of brightness).
 You could power board with just USB, but 5V output from my board (ESP32-Wrover TTGO with microsd) is too weak to handle EMR and LCD and most of other boards even do not have 5V out. You could also use VIN as 5V Vout (this pin should be connected directly to USB 5V output) - but then you are limited by USB output and how much board traces can handle.
 
 ## Installation
@@ -278,7 +286,11 @@ After the first upload over USB, the program can be updated in two ways. Program
 
 Both are refused while the kiln is running (also paused or during PID tuning): the network port disappears from the Arduino IDE, and the web page answers "The kiln is running, update refused". A program can't be started during an update.
 
-The default password, `hotashell`, is public: change `Auth_Password` in the Preferences page.
+## Who can command the kiln
+
+The web page asks for a login. The board then creates a random string of 128 bits (32 characters), only for this browser: without it, start, pause, stop, abort, the live readings, the programs and the updates are refused. It is never stored in the code nor in the flash. It ends after 24 hours without use, or when the board restarts: log in again.
+
+The string is only as safe as the password that gives it. The default password, `hotashell`, is public: change `Auth_Password` in the Preferences page.
 
 ## MQTT and Home Assistant
 

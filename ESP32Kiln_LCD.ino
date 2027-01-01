@@ -452,6 +452,15 @@ void LCD_display_menu();
 
 typedef enum { ASK_NONE, ASK_START, ASK_ABORT, ASK_DELETE, ASK_PID, ASK_RESTART, ASK_STOP } LCD_ASK;
 
+// What to set by hand on the thermostat of the kiln for the loaded program
+//
+int LCD_thermostat(){
+int top=0;
+  for(int a=0;a<Program_run_size;a++) if(Program_run[a].temp>top) top=Program_run[a].temp;
+  return min(top+THERMOSTAT_MARGIN,THERMOSTAT_MAX);
+}
+
+
 // The only confirmation screen. Called with the thing to confirm (one of LCD_ASK) to open, then with the encoder turn/press
 //
 void LCD_Display_confirm(uint8_t new_ask, int dir=0, boolean pressed=0){
@@ -507,7 +516,7 @@ boolean calibrating=(Program_run_state==PR_CALIBRATE);
         total+=(Program_run[a].togo+Program_run[a].dwell)*60L;
       }
       LCD_question(TXT("Démarrer","Start"),String(TXT("Démarrer la cuisson ","Start program "))+name+" ?",
-                   String(TXT("Température maximale : ","Maximum temperature: "))+max_t+" °C. "+TXT("Durée : ","Duration: ")+LCD_duration(total)+".",yes);
+                   String(TXT("Température maximale : ","Maximum temperature: "))+max_t+" °C. "+TXT("Durée : ","Duration: ")+LCD_duration(total)+". "+TXT("Thermo-régulateur : ","Thermostat: ")+LCD_thermostat()+" °C. "+TXT("Minuterie : 0. Variateur : maximum.","Timer: 0. Energy regulator: maximum."),yes);
       break;
     }
     case ASK_ABORT:
@@ -705,10 +714,17 @@ uint32_t color;
       LCD_text(String((int)lround(temp_incr*3600))+" °C/h",SCREEN_W-16,240,F_SMALL,C_MUTED,lgfx::middle_right);
     }
   }
+  // Controls of the kiln to set by hand before the start
+  if(LCD_press_starts()){
+    LCD_text(String(TXT("Thermo-régulateur ","Thermostat "))+LCD_thermostat()+" °C",16,240,F_MEDIUM,C_TEXT);
+    LCD_text(TXT("Minuterie 0, variateur max","Timer 0, energy reg. max"),16,266,F_SMALL,C_TEXT);
+  }
+  // Nothing but the main switch opens the contactor of the kiln
+  if(Program_run_state==PR_ENDED || Program_run_state==PR_ABORTED) LCD_text(TXT("Bouton général sur 0","Set main switch to 0"),16,240,F_MEDIUM,C_TEXT);
 #ifdef MAXCS2
   LCD_text(String(TXT("Carter ","Housing "))+LCD_temp(case_temp)+" °C",SCREEN_W-16,266,F_SMALL,C_MUTED,lgfx::middle_right);
 #else
-  if(TempA_status==TC_OK) LCD_text(String(TXT("Module ","Board "))+LCD_temp(int_temp)+" °C",SCREEN_W-16,266,F_SMALL,C_MUTED,lgfx::middle_right);
+  if(TempA_status==TC_OK && !LCD_press_starts()) LCD_text(String(TXT("Module ","Board "))+LCD_temp(int_temp)+" °C",SCREEN_W-16,266,F_SMALL,C_MUTED,lgfx::middle_right);
 #endif
 
   // Heating power, times
@@ -859,7 +875,10 @@ static int pos=0,count=0;
       if(LCD_prg[a].temp>max_t) max_t=LCD_prg[a].temp;
       total+=(LCD_prg[a].togo+LCD_prg[a].dwell)*60L;
     }
-    LCD_text_wrap(LCD_prg_desc,12,126,SCREEN_W-24,2,F_SMALL,C_MUTED,23);
+    if(Program_error==PR_ERR_INTERRUPTED){
+      lcd->fillSmoothRoundRect(6,125,SCREEN_W-12,50,8,C_ERROR);
+      LCD_text_wrap(Program_error_text(),14,128,SCREEN_W-26,2,F_SMALL,C_BG,21);
+    }else LCD_text_wrap(LCD_prg_desc,12,126,SCREEN_W-24,2,F_SMALL,C_MUTED,23);
     LCD_graph(LCD_prg,LCD_prg_size,20,50,184,254,112,false);
     LCD_text(TXT("Maximum","Maximum"),12,336,F_SMALL,C_MUTED);
     LCD_text(String(max_t)+" °C",12,360,F_MEDIUM,C_HEAT);

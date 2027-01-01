@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin, Connect } from "vite";
+import { randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 
 // Program_run_state values and names from ESP32Kiln.h
@@ -26,7 +27,7 @@ const ROOM_TEMP = 22;
 const TICK_MS = 1000;
 const WS_PUSH_MS = 2000; // WS_PUSH_INTERVAL_MS in firmware
 const MAX_PROG_FILE_SIZE = 10240;
-const MOCK_TOKEN = "mock-session-token";
+const MOCK_TOKEN = randomBytes(16).toString("hex");   // like the kiln: a new one at each start
 
 interface Step {
   temp: number;
@@ -539,6 +540,10 @@ export function kilnMock(): Plugin {
       // Vite's HMR socket uses the "vite-hmr" subprotocol on its own handler; only claim /ws
       server.httpServer?.on("upgrade", (req, socket, head) => {
         if (!req.url?.startsWith("/ws") || req.headers["sec-websocket-protocol"] === "vite-hmr") return;
+        if (new URL(req.url, "http://kiln").searchParams.get("token") !== MOCK_TOKEN) {
+          socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+          return;
+        }
         wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
       });
 

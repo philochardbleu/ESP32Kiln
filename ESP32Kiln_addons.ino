@@ -50,11 +50,15 @@ void Disable_SSR(){
 }
 
 void Enable_EMR(){
+#ifdef EMR_RELAY_PIN
   digitalWrite(EMR_RELAY_PIN, HIGH);
+#endif
 }
 
 void Disable_EMR(){
+#ifdef EMR_RELAY_PIN
   digitalWrite(EMR_RELAY_PIN, LOW);
+#endif
 }
 
 // Turn heater on/off according to pid_out - called every second while program is running
@@ -185,6 +189,7 @@ uint8_t module=Prefs[PRF_TC_MODULE].value.uint8, type=Prefs[PRF_TC_TYPE].value.u
   else{
     kiln_temp=r.temp;   // first good readout - otherwise we would start from invented temperature
     TempA_seeded=true;
+    Heat_guard.reset();   // a jump from the value before the failure, or with the old settings, is not a rise
   }
 
   DBG dbgLog(LOG_DEBUG, "[ADDONS] Temperature sensor A readout: Internal temp = %.1f \t Last temp = %.1f \t Average kiln temp = %.1f\n", int_temp, r.temp, kiln_temp);
@@ -381,22 +386,28 @@ void START_Alarm(){
 }
 
 
+// Make a pin an output that is LOW from the first moment
+// digitalWrite() does nothing before pinMode(), and a software restart or a crash keeps the level of the outputs: an SSR that was on would stay on
+//
+void Output_off(uint8_t pin){
+  gpio_set_level((gpio_num_t)pin,0);
+  pinMode(pin,OUTPUT);
+}
+
+
 // Set all relays off - has to be the first thing done on start
 //
 void Setup_Relays(){
-  digitalWrite(SSR1_RELAY_PIN, LOW);
-  pinMode(SSR1_RELAY_PIN, OUTPUT);
+  Output_off(SSR1_RELAY_PIN);
 #ifdef SSR2_RELAY_PIN
-  digitalWrite(SSR2_RELAY_PIN, LOW);
-  pinMode(SSR2_RELAY_PIN, OUTPUT);
+  Output_off(SSR2_RELAY_PIN);
 #endif
-  digitalWrite(EMR_RELAY_PIN, LOW);
-  pinMode(EMR_RELAY_PIN, OUTPUT);
-  digitalWrite(ALARM_PIN, LOW);
-  pinMode(ALARM_PIN, OUTPUT);
+#ifdef EMR_RELAY_PIN
+  Output_off(EMR_RELAY_PIN);
+#endif
+  Output_off(ALARM_PIN);
 #ifdef SSR_FAN_PIN
-  digitalWrite(SSR_FAN_PIN, LOW);
-  pinMode(SSR_FAN_PIN, OUTPUT);
+  Output_off(SSR_FAN_PIN);
 #endif
   SSR_On=false;
 }

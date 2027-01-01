@@ -1,3 +1,4 @@
+#include <atomic>
 #include <PID_v1.h>
 #include <Syslog.h>
 #include <map>
@@ -22,8 +23,15 @@ const int MAX_Prog_File_Size=10240;  // maximum file size (bytes) that can be up
 **
 */
 
-#define EMR_RELAY_PIN 21
+// Without this relay the ESP32 can't cut the power of the kiln: a stuck SSR is only reported, somebody has to use the main switch.
+// Uncomment for a relay that has to be closed during a firing and open the rest of the time. That does not suit a relay placed in the
+// holding circuit that powers the ESP32 itself: it would cut the power before any firing could start
+//#define EMR_RELAY_PIN 21
 #define SSR1_RELAY_PIN 19
+
+// Thermostat of the kiln, set by hand before every firing: the only thing that can cut the power if the SSR is stuck. Shown before the start
+#define THERMOSTAT_MARGIN 20  // C over the hottest step of the program
+#define THERMOSTAT_MAX 1200   // C, limit of the kiln
 //#define SSR2_RELAY_PIN 22   // if you want to use additional SSR for second heater, uncoment this
 
 // Thermocouple modules (MAX31856, MAX31855 or MAX6675 - see Thermocouple_Module in preferences)
@@ -71,6 +79,7 @@ bool ssr_fan=false;           // radiator fan is commanded on
 bool ssr_temp_seen=false;     // DS18B20 has answered at least once since start
 float temp_incr=0;
 #define PID_WINDOW_DIVIDER 1
+HEAT_GUARD Heat_guard;        // watches if temperature follows the heater, also when no program is running
 unsigned long windowStartTime;
 unsigned long now;
 
@@ -218,6 +227,7 @@ typedef enum {
   PR_ERR_PROGRAM_TOO_HOT, // program goes over what is allowed or measurable - not started
   PR_ERR_NO_SENSOR,       // no valid temperature - not started
   PR_ERR_UPDATE,          // firmware update in progress - not started
+  PR_ERR_INTERRUPTED,     // found at start: the previous firing was cut by a power failure, a restart or an error
   PR_ERR_end
 } PROGRAM_ERROR_STATE;
 
@@ -431,7 +441,7 @@ typedef enum {
   WS_CMD_STOP,
   WS_CMD_ABORT
 } WS_COMMAND;
-volatile WS_COMMAND ws_pending_cmd = WS_CMD_NONE;
+std::atomic<WS_COMMAND> ws_pending_cmd(WS_CMD_NONE);
 
 /*
 ** Updates over the network (Arduino IDE or web page)

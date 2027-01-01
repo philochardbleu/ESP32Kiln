@@ -54,23 +54,6 @@
 //#define DEBUG false
 
 
-// Close cleanly file and delete file from SPIFFS
-//
-boolean delete_file(File &newFile){
-char filename[32];
- if(newFile){
-    strcpy(filename,newFile.name());
-    DBG dbgLog(LOG_DEBUG,"[MAIN] Deleting uploaded file: \"%s\"\n",filename);
-    newFile.flush();
-    newFile.close();
-    if(SPIFFS.remove(filename)){
-      DBG dbgLog(LOG_DEBUG,"[MAIN] Deleted!");
-    }
-    return true;
- }else return false;
-}
-
-
 // Function check is uploaded file has only ASCII characters - this to be modified in future, perhaps to even narrowed down.
 // Currently excluded are non printable characters, except new line and [] brackets. [] are excluded mostly for testing purpose.
 // This way it should be faster then traversing char array

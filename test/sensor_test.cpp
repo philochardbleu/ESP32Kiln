@@ -98,6 +98,8 @@ int main() {
   RUN(36000, 1200 - s * 0.03, 1000 - s * 0.03, false, false, 30); CHECK(st == HEAT_OK);   // slow cooling
   RUN(36000, 1200 + (s < 300 ? s * 0.1 : 30), 1190, false, false, 30); CHECK(st == HEAT_OK);  // overshoot
   RUN(36000, 1000 + s * 0.1, 990, false, false, 0);          CHECK(st == HEAT_STUCK && s < 520);     // SSR stuck
+  RUN(36000, 20 + (s % 7200) * 0.004, 0, false, false, 0);   CHECK(st == HEAT_OK);        // no program: warm day
+  RUN(36000, s < 3000 ? 900 - s * 0.1 : 600 + (s - 3000) * 0.1, 0, false, false, 0); CHECK(st == HEAT_STUCK && s > 3400 && s < 3600);  // SSR fails while cooling, no program
 
   printf("%d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;
