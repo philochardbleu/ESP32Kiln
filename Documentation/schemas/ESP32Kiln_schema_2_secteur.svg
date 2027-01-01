@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2060 1440" width="2060" height="1440" xml:space="preserve" font-family="DejaVu Sans, Verdana, Arial, sans-serif"><rect width="2060" height="1440" fill="#f3f3f0"/>
-<text x="40" y="50" font-size="30" fill="#111" text-anchor="start" font-weight="700" >ESP32Kiln – Schéma 2 : secteur, four NABER 16 A monophasé (1980)</text>
+<text x="40" y="50" font-size="30" fill="#111" text-anchor="start" font-weight="700" >ESP32Kiln – Schéma 2 : secteur, four Naber N 50 P, 220 V monophasé, 14,5 A</text>
 <rect x="40" y="70" width="1980" height="42" rx="6" fill="#c40000" stroke="none" stroke-width="2" stroke-dasharray=""/>
-<text x="1030" y="98" font-size="18" fill="#fff" text-anchor="middle" font-weight="700" >230 V : danger de mort et d’incendie. Schéma de principe : l’intérieur du four n’a pas été relevé, vérifier les éléments orange. Jamais essayé.</text>
+<text x="1030" y="98" font-size="18" fill="#fff" text-anchor="middle" font-weight="700" >230 V : danger de mort et d’incendie. Aligné sur la préconisation du projet « Cablage four ». À relever avant de câbler : éléments orange. Jamais essayé.</text>
 <rect x="50" y="130" width="50" height="24" rx="4" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
-<text x="112" y="149" font-size="17" fill="#111" text-anchor="start" font-weight="400" >connu (description ou code)</text>
+<text x="112" y="149" font-size="17" fill="#111" text-anchor="start" font-weight="400" >existant, vu sur le four</text>
 <rect x="440" y="130" width="50" height="24" rx="4" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="12 7"/>
-<text x="502" y="149" font-size="17" fill="#111" text-anchor="start" font-weight="400" >supposé, à vérifier sur le four</text>
+<text x="502" y="149" font-size="17" fill="#111" text-anchor="start" font-weight="400" >supposé, à relever sur le four</text>
 <rect x="850" y="130" width="50" height="24" rx="4" fill="#fff" stroke="#8a2be2" stroke-width="3" stroke-dasharray=""/>
-<text x="912" y="149" font-size="17" fill="#111" text-anchor="start" font-weight="400" >ajout conseillé</text>
+<text x="912" y="149" font-size="17" fill="#111" text-anchor="start" font-weight="400" >à ajouter</text>
 <polyline points="1130,142 1180,142" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
 <text x="1190" y="149" font-size="17" fill="#111" text-anchor="start" font-weight="400" >phase L</text>
 <polyline points="1300,142 1350,142" fill="none" stroke="#1f7fd6" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
@@ -18,197 +18,198 @@
 <text x="1720" y="149" font-size="17" fill="#111" text-anchor="start" font-weight="400" >commande 3,3 V</text>
 <text x="48" y="222" font-size="22" fill="#8b4a1c" text-anchor="start" font-weight="700" >L</text>
 <text x="48" y="287" font-size="22" fill="#1f7fd6" text-anchor="start" font-weight="700" >N</text>
-<polyline points="75,215 1400,215 1400,660" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="75,280 373,280 373,800 1400,800 1400,660" fill="none" stroke="#1f7fd6" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="75,215 1400,215 1400,600" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="75,280 240,280 240,800 1400,800 1400,600" fill="none" stroke="#1f7fd6" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
 <rect x="100" y="190" width="110" height="115" rx="8" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="12 7"/>
 <text x="155" y="222" font-size="19" fill="#111" text-anchor="middle" font-weight="700" >Q1</text>
-<text x="155" y="246" font-size="15" fill="#111" text-anchor="middle" font-weight="400" >2P 16 A</text>
-<text x="155" y="266" font-size="15" fill="#111" text-anchor="middle" font-weight="400" >diff. 30 mA</text>
-<rect x="240" y="190" width="120" height="115" rx="8" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
-<text x="300" y="222" font-size="19" fill="#111" text-anchor="middle" font-weight="700" >Q0</text>
-<text x="300" y="246" font-size="15" fill="#111" text-anchor="middle" font-weight="400" >bouton</text>
-<text x="300" y="266" font-size="15" fill="#111" text-anchor="middle" font-weight="400" >général</text>
-<text x="1030" y="205" font-size="16" fill="#8b4a1c" text-anchor="start" font-weight="400" >L coupée par Q0</text>
+<text x="155" y="246" font-size="15" fill="#111" text-anchor="middle" font-weight="400" >tableau</text>
+<text x="155" y="266" font-size="15" fill="#111" text-anchor="middle" font-weight="400" >(non vu)</text>
+<text x="1030" y="205" font-size="15" fill="#8b4a1c" text-anchor="start" font-weight="400" >L, directe au contacteur : S1 ne la coupe pas</text>
 <text x="900" y="824" font-size="18" fill="#1f7fd6" text-anchor="start" font-weight="700" >N</text>
-<polyline points="700,215 700,330" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<circle cx="700" cy="215" r="7" fill="#8b4a1c"/>
-<circle cx="700" cy="330" r="7" fill="#8b4a1c"/>
-<polyline points="560,330 820,330" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<rect x="666" y="242" width="68" height="62" rx="6" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
-<polyline points="700,242 700,259.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="700,286.5 700,304" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="700,286.5 709,254.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="700,259.5 713,259.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<text x="748" y="262" font-size="16" fill="#111" text-anchor="start" font-weight="700" >Limite θ du contacteur, réglée à la main</text>
-<text x="748" y="283" font-size="14.5" fill="#111" text-anchor="start" font-weight="400" >d’origine ; coupe les deux modes</text>
-<text x="574" y="322" font-size="14" fill="#111" text-anchor="start" font-weight="700" >MAN</text>
-<text x="770" y="322" font-size="14" fill="#111" text-anchor="start" font-weight="700" >AUTO</text>
-<polyline points="560,330 560,600" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<rect x="526" y="361" width="68" height="58" rx="6" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="12 7"/>
-<polyline points="560,361 560,377.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="560,402.5 560,419" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="560,402.5 541,378.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<rect x="526" y="446" width="68" height="58" rx="6" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="12 7"/>
-<polyline points="560,446 560,462.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="560,487.5 560,504" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="560,487.5 541,463.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<text x="516" y="384" font-size="16" fill="#111" text-anchor="end" font-weight="700" >Minuterie</text>
-<text x="516" y="404" font-size="14.5" fill="#8a4b00" text-anchor="end" font-weight="400" >palier</text>
-<text x="516" y="469" font-size="15" fill="#111" text-anchor="end" font-weight="700" >Potentiomètre</text>
-<text x="516" y="489" font-size="14.5" fill="#8a4b00" text-anchor="end" font-weight="400" >cyclique</text>
-<polyline points="820,330 820,420" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<rect x="786" y="342" width="68" height="56" rx="6" fill="#fff" stroke="#8a2be2" stroke-width="3" stroke-dasharray=""/>
-<polyline points="820,342 820,358.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="820,382.0 820,398" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="820,382.0 829,353.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="820,358.0 833,358.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<text x="866" y="364" font-size="15" fill="#111" text-anchor="start" font-weight="700" >S1b, NC</text>
-<text x="866" y="384" font-size="14" fill="#111" text-anchor="start" font-weight="400" >ouvert en MAN : pas d’automaintien</text>
-<polyline points="770,420 890,420" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<circle cx="820" cy="420" r="7" fill="#8b4a1c"/>
-<polyline points="770,420 770,600" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="890,420 890,600" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<circle cx="770" cy="600" r="7" fill="#8b4a1c"/>
-<circle cx="890" cy="600" r="7" fill="#8b4a1c"/>
-<rect x="736" y="446" width="68" height="58" rx="6" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
-<polyline points="770,446 770,462.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="770,487.5 770,504" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="770,487.5 751,463.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<text x="724" y="470" font-size="15" fill="#111" text-anchor="end" font-weight="700" >BP marche</text>
-<text x="724" y="490" font-size="14" fill="#111" text-anchor="end" font-weight="400" >momentané</text>
-<rect x="856" y="436" width="68" height="58" rx="6" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
-<polyline points="890,436 890,452.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="890,477.5 890,494" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="890,477.5 871,453.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<text x="934" y="458" font-size="15" fill="#111" text-anchor="start" font-weight="700" >K1, 3e contact</text>
-<text x="934" y="478" font-size="14" fill="#111" text-anchor="start" font-weight="400" >automaintien</text>
-<rect x="860" y="520" width="60" height="50" rx="6" fill="#f3f3f0" stroke="#888" stroke-width="3" stroke-dasharray="6 5"/>
-<polyline points="890,520 890,570" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<text x="934" y="542" font-size="14" fill="#555" text-anchor="start" font-weight="700" >K2, réserve</text>
-<text x="934" y="560" font-size="13" fill="#555" text-anchor="start" font-weight="400" >futur, GPIO 21</text>
-<polyline points="560,600 1030,600" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<circle cx="700" cy="600" r="7" fill="#8b4a1c"/>
-<polyline points="700,600 700,650" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="700,730 700,800" fill="none" stroke="#1f7fd6" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<circle cx="700" cy="800" r="7" fill="#1f7fd6"/>
-<rect x="655" y="650" width="90" height="80" rx="2" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="12 7"/>
-<text x="700" y="698" font-size="20" fill="#111" text-anchor="middle" font-weight="700" >K1</text>
-<text x="758" y="677" font-size="16" fill="#111" text-anchor="start" font-weight="700" >Bobine K1</text>
-<text x="758" y="699" font-size="14.5" fill="#8a4b00" text-anchor="start" font-weight="400" >230 V supposés</text>
-<polyline points="700,630 595,630 595,660" fill="none" stroke="#8a2be2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="595,720 595,748 700,748" fill="none" stroke="#8a2be2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<rect x="565" y="660" width="60" height="60" rx="2" fill="#fff" stroke="#8a2be2" stroke-width="3" stroke-dasharray=""/>
-<text x="595" y="696" font-size="16" fill="#111" text-anchor="middle" font-weight="700" >RC</text>
-<polyline points="1030,600 1030,695" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="1030,765 1030,800" fill="none" stroke="#1f7fd6" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<circle cx="1030" cy="800" r="7" fill="#1f7fd6"/>
-<rect x="996" y="616" width="68" height="52" rx="6" fill="#fff" stroke="#8a2be2" stroke-width="3" stroke-dasharray=""/>
-<polyline points="1030,616 1030,631.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="1030,653.0 1030,668" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="1030,653.0 1039,626.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="1030,631.0 1043,631.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<text x="1074" y="639" font-size="15" fill="#111" text-anchor="start" font-weight="700" >S1c, NC</text>
-<text x="1074" y="658" font-size="14" fill="#111" text-anchor="start" font-weight="400" >ouvert en MAN</text>
-<rect x="960" y="690" width="140" height="78" rx="8" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
-<text x="1030" y="717" font-size="18" fill="#111" text-anchor="middle" font-weight="700" >Alim 5 V</text>
-<text x="1030" y="738" font-size="14" fill="#111" text-anchor="middle" font-weight="400" >isolée (TBTS),</text>
-<text x="1030" y="756" font-size="14" fill="#111" text-anchor="middle" font-weight="400" >voir schéma 1</text>
-<rect x="1090" y="440" width="150" height="120" rx="10" fill="#e3ecfb" stroke="#1c4fa0" stroke-width="3" stroke-dasharray=""/>
-<text x="1165" y="472" font-size="20" fill="#111" text-anchor="middle" font-weight="700" >ESP32</text>
-<text x="1165" y="500" font-size="15.5" fill="#111" text-anchor="middle" font-weight="400" >schéma 1</text>
-<text x="1165" y="523" font-size="15.5" fill="#111" text-anchor="middle" font-weight="400" >GPIO 19 →</text>
-<polyline points="1100,730 1205,730 1205,560" fill="none" stroke="#1c4fa0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<text x="1214" y="655" font-size="15" fill="#1c4fa0" text-anchor="start" font-weight="700" >5 V</text>
-<polyline points="1240,517 1285,517 1285,405 1335,405" fill="none" stroke="#1c4fa0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<rect x="1382" y="255" width="36" height="64" rx="2" fill="#fff" stroke="#8a2be2" stroke-width="3" stroke-dasharray=""/>
-<polyline points="1400,255 1400,319" fill="none" stroke="#222" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<text x="1460" y="272" font-size="17" fill="#111" text-anchor="start" font-weight="700" >F1 fusible ultra-rapide (gR / aR)</text>
-<text x="1460" y="295" font-size="15" fill="#111" text-anchor="start" font-weight="400" >I²t inférieur à celui du SSR : Q1 ne le protège pas</text>
-<rect x="1335" y="345" width="130" height="110" rx="8" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
-<text x="1400" y="373" font-size="15" fill="#111" text-anchor="middle" font-weight="400" >1 ~</text>
-<text x="1400" y="405" font-size="17" fill="#111" text-anchor="middle" font-weight="700" >SSR 60 A</text>
-<text x="1400" y="444" font-size="15" fill="#111" text-anchor="middle" font-weight="400" >2 ~</text>
-<polyline points="1400,330 1515,330 1515,470 1400,470" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<circle cx="1400" cy="330" r="7" fill="#8b4a1c"/>
-<circle cx="1400" cy="470" r="7" fill="#8b4a1c"/>
-<rect x="1481" y="366" width="68" height="68" rx="6" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
-<polyline points="1515,366 1515,385.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="1515,415.0 1515,434" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="1515,415.0 1496,386.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<text x="1562" y="352" font-size="17" fill="#111" text-anchor="start" font-weight="700" >SSR : règle la chauffe en AUTO</text>
-<text x="1562" y="376" font-size="15" fill="#111" text-anchor="start" font-weight="400" >≈ 1,2 V × 16 A ≈ 20 W, radiateur ≤ 1,5 K/W (ΔT 30 K).</text>
-<text x="1562" y="397" font-size="15" fill="#111" text-anchor="start" font-weight="400" >Varistance 275 V AC sur 1 ~ / 2 ~. Il n’isole pas.</text>
-<text x="1562" y="428" font-size="17" fill="#111" text-anchor="start" font-weight="700" >S1a : ponte le SSR en MAN, ouvert en AUTO</text>
-<text x="1562" y="451" font-size="15" fill="#111" text-anchor="start" font-weight="400" >pôle 25 A AC-1, manœuvré four arrêté</text>
-<rect x="1366" y="506" width="68" height="73" rx="6" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
-<polyline points="1400,506 1400,526.25" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="1400,558.75 1400,579" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="1400,558.75 1381,527.25" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<text x="1460" y="536" font-size="16" fill="#111" text-anchor="start" font-weight="700" >K1, 1er contact : puissance, en série après le SSR</text>
-<text x="1460" y="559" font-size="15" fill="#111" text-anchor="start" font-weight="400" >collé pendant toute la cuisson en AUTO</text>
-<rect x="1378" y="605" width="44" height="90" rx="2" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="12 7"/>
-<text x="1460" y="645" font-size="17" fill="#111" text-anchor="start" font-weight="700" >Résistances du four</text>
-<text x="1460" y="668" font-size="15" fill="#8a4b00" text-anchor="start" font-weight="400" >≈ 14,4 Ω et 3,7 kW si le four tire bien 16 A sous 230 V</text>
-<rect x="1366" y="718" width="68" height="60" rx="6" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="12 7"/>
-<polyline points="1400,718 1400,735.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="1400,761.0 1400,778" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<polyline points="1400,761.0 1381,736.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
-<text x="1460" y="746" font-size="16" fill="#111" text-anchor="start" font-weight="700" >K1, 2e contact : neutre</text>
-<text x="1460" y="768" font-size="15" fill="#8a4b00" text-anchor="start" font-weight="400" >supposé, à vérifier sur le contacteur</text>
+<polyline points="620,215 620,295" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<circle cx="620" cy="215" r="7" fill="#8b4a1c"/>
+<circle cx="620" cy="295" r="7" fill="#8b4a1c"/>
+<rect x="586" y="229" width="68" height="48" rx="6" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
+<polyline points="620,229 620,243.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="620,263.0 620,277" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="620,263.0 601,244.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="668" y="250" font-size="16" fill="#111" text-anchor="start" font-weight="700" >S1, interrupteur en façade</text>
+<text x="668" y="270" font-size="14" fill="#111" text-anchor="start" font-weight="400" >coupe la commande ; fusible F1 supposé</text>
+<polyline points="620,295 520,295 520,450 620,450" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<rect x="486" y="341" width="68" height="63" rx="6" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
+<polyline points="520,341 520,358.75" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="520,386.25 520,404" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="520,386.25 501,359.75" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="474" y="364" font-size="16" fill="#111" text-anchor="end" font-weight="700" >Minuterie, contact</text>
+<text x="474" y="385" font-size="14" fill="#111" text-anchor="end" font-weight="400" >AUTO : sur 0 ; MANUEL : réglée</text>
+<polyline points="620,295 760,295 760,450 620,450" fill="none" stroke="#8a2be2" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="760,366 900,366 900,450 760,450" fill="none" stroke="#8a2be2" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<circle cx="760" cy="366" r="7" fill="#8a2be2"/>
+<circle cx="760" cy="450" r="7" fill="#8a2be2"/>
+<circle cx="620" cy="450" r="7" fill="#8b4a1c"/>
+<circle cx="620" cy="295" r="7" fill="#8b4a1c"/>
+<rect x="726" y="307" width="68" height="47" rx="6" fill="#fff" stroke="#8a2be2" stroke-width="3" stroke-dasharray=""/>
+<polyline points="760,307 760,320.75" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="760,340.25 760,354" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="760,340.25 769,315.75" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="760,320.75 773,320.75" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="806" y="326" font-size="15" fill="#111" text-anchor="start" font-weight="700" >Auto/Manuel, pôle 2</text>
+<text x="806" y="345" font-size="14" fill="#111" text-anchor="start" font-weight="400" >fermé en AUTO (dessiné)</text>
+<rect x="726" y="379" width="68" height="57" rx="6" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="12 7"/>
+<polyline points="760,379 760,395.25" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="760,419.75 760,436" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="760,419.75 741,396.25" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="714" y="403" font-size="14.5" fill="#111" text-anchor="end" font-weight="700" >Contacteur 13–14</text>
+<text x="714" y="422" font-size="14" fill="#111" text-anchor="end" font-weight="400" >automaintien</text>
+<rect x="866" y="379" width="68" height="57" rx="6" fill="#fff" stroke="#8a2be2" stroke-width="3" stroke-dasharray=""/>
+<polyline points="900,379 900,395.25" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="900,419.75 900,436" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="900,419.75 881,396.25" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="944" y="403" font-size="15" fill="#111" text-anchor="start" font-weight="700" >Poussoir</text>
+<text x="944" y="422" font-size="14" fill="#111" text-anchor="start" font-weight="400" >NO, à impulsion</text>
+<polyline points="620,450 620,690" fill="none" stroke="#8b4a1c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="620,750 620,800" fill="none" stroke="#1f7fd6" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<circle cx="620" cy="800" r="7" fill="#1f7fd6"/>
+<rect x="586" y="466" width="68" height="52" rx="6" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
+<polyline points="620,466 620,481.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="620,503.0 620,518" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="620,503.0 629,476.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="620,481.0 633,481.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="668" y="488" font-size="16" fill="#111" text-anchor="start" font-weight="700" >Thermo-régulateur, 20–21</text>
+<text x="668" y="508" font-size="14" fill="#111" text-anchor="start" font-weight="400" >s’ouvre à la consigne</text>
+<rect x="586" y="536" width="68" height="52" rx="6" fill="#fff" stroke="#e07b00" stroke-width="3" stroke-dasharray="12 7"/>
+<polyline points="620,536 620,551.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="620,573.0 620,588" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="620,573.0 629,546.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="620,551.0 633,551.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="668" y="558" font-size="16" fill="#111" text-anchor="start" font-weight="700" >S2, contact de porte</text>
+<text x="668" y="578" font-size="14" fill="#111" text-anchor="start" font-weight="400" >ouvert porte ouverte</text>
+<rect x="586" y="606" width="68" height="52" rx="6" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
+<polyline points="620,606 620,621.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="620,643.0 620,658" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="620,643.0 601,622.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="668" y="628" font-size="16" fill="#111" text-anchor="start" font-weight="700" >Variateur, L1–1</text>
+<text x="668" y="648" font-size="14" fill="#111" text-anchor="start" font-weight="400" >AUTO : au maximum, doit rester fermé</text>
+<rect x="575" y="690" width="90" height="62" rx="2" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
+<text x="620" y="715" font-size="15" fill="#111" text-anchor="middle" font-weight="700" >bobine</text>
+<text x="620" y="737" font-size="15" fill="#111" text-anchor="middle" font-weight="400" >A1–A2</text>
+<text x="678" y="715" font-size="16" fill="#111" text-anchor="start" font-weight="700" >Contacteur de puissance</text>
+<text x="678" y="736" font-size="14" fill="#8a4b00" text-anchor="start" font-weight="400" >second fil en A2 ou en 14 ? à relever</text>
+<polyline points="620,672 500,672 500,700" fill="none" stroke="#222" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="500,742 500,770 620,770" fill="none" stroke="#222" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<circle cx="500" cy="721" r="21" fill="#fff" stroke="#222" stroke-width="3"/>
+<polyline points="486,707 514,735" fill="none" stroke="#222" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="514,707 486,735" fill="none" stroke="#222" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="468" y="716" font-size="16" fill="#111" text-anchor="end" font-weight="700" >H2</text>
+<text x="468" y="736" font-size="14" fill="#111" text-anchor="end" font-weight="400" >allumé = contacteur collé</text>
+<text x="262" y="500" font-size="14.5" fill="#8a4b00" text-anchor="start" font-weight="400" >Ordre des quatre contacts en série</text>
+<text x="262" y="520" font-size="14.5" fill="#8a4b00" text-anchor="start" font-weight="400" >supposé. La branche violette est en</text>
+<text x="262" y="540" font-size="14.5" fill="#8a4b00" text-anchor="start" font-weight="400" >parallèle du contact de la minuterie :</text>
+<text x="262" y="560" font-size="14.5" fill="#8a4b00" text-anchor="start" font-weight="400" >elle agit comme lui, quel que soit</text>
+<text x="262" y="580" font-size="14.5" fill="#8a4b00" text-anchor="start" font-weight="400" >l’ordre. Relais KA non dessiné.</text>
+<polyline points="1400,325 1230,325" fill="none" stroke="#8a2be2" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<circle cx="1400" cy="325" r="7" fill="#8a2be2"/>
+<rect x="1278" y="313" width="52" height="24" rx="2" fill="#fff" stroke="#8a2be2" stroke-width="3" stroke-dasharray=""/>
+<polyline points="1278,325 1330,325" fill="none" stroke="#8a2be2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="1304" y="304" font-size="14" fill="#111" text-anchor="middle" font-weight="700" >1 A, temporisé</text>
+<polyline points="1230,368 1275,368 1275,682 1400,682" fill="none" stroke="#8a2be2" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<circle cx="1400" cy="682" r="7" fill="#8a2be2"/>
+<rect x="1075" y="295" width="158" height="92" rx="8" fill="#fff" stroke="#8a2be2" stroke-width="3" stroke-dasharray=""/>
+<text x="1154" y="324" font-size="17" fill="#111" text-anchor="middle" font-weight="700" >Alim 5 V isolée</text>
+<text x="1154" y="347" font-size="14" fill="#111" text-anchor="middle" font-weight="400" >allumée si le</text>
+<text x="1154" y="365" font-size="14" fill="#111" text-anchor="middle" font-weight="400" >contacteur est collé</text>
+<polyline points="1154,387 1154,440" fill="none" stroke="#1c4fa0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="1164" y="420" font-size="15" fill="#1c4fa0" text-anchor="start" font-weight="700" >5 V</text>
+<rect x="1075" y="440" width="158" height="104" rx="10" fill="#e3ecfb" stroke="#1c4fa0" stroke-width="3" stroke-dasharray=""/>
+<text x="1154" y="470" font-size="20" fill="#111" text-anchor="middle" font-weight="700" >ESP32</text>
+<text x="1154" y="496" font-size="15.5" fill="#111" text-anchor="middle" font-weight="400" >schéma 1</text>
+<text x="1154" y="519" font-size="15.5" fill="#111" text-anchor="middle" font-weight="400" >GPIO 19 →</text>
+<polyline points="1233,490 1335,490" fill="none" stroke="#1c4fa0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="1154" y="566" font-size="14" fill="#1c4fa0" text-anchor="middle" font-weight="400" >10 kΩ entre GPIO 19 et GND</text>
+<rect x="1366" y="236" width="68" height="68" rx="6" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
+<polyline points="1400,236 1400,255.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="1400,285.0 1400,304" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="1400,285.0 1381,256.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="1460" y="262" font-size="17" fill="#111" text-anchor="start" font-weight="700" >Contacteur de puissance, 5–6 : phase</text>
+<text x="1460" y="285" font-size="15" fill="#111" text-anchor="start" font-weight="400" >collé pendant toute la cuisson en AUTO</text>
+<polyline points="1400,362 1515,362 1515,545 1400,545" fill="none" stroke="#8a2be2" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="1400,325 1400,545" fill="none" stroke="#8a2be2" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<circle cx="1400" cy="362" r="7" fill="#8a2be2"/>
+<circle cx="1400" cy="545" r="7" fill="#8a2be2"/>
+<rect x="1335" y="395" width="130" height="118" rx="8" fill="#fff" stroke="#8a2be2" stroke-width="3" stroke-dasharray=""/>
+<text x="1400" y="421" font-size="15" fill="#111" text-anchor="middle" font-weight="400" >1 ~</text>
+<text x="1400" y="460" font-size="17" fill="#111" text-anchor="middle" font-weight="700" >SSR 60 A</text>
+<text x="1400" y="503" font-size="15" fill="#111" text-anchor="middle" font-weight="400" >2 ~</text>
+<rect x="1481" y="421" width="68" height="68" rx="6" fill="#fff" stroke="#8a2be2" stroke-width="3" stroke-dasharray=""/>
+<polyline points="1515,421 1515,440.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="1515,470.0 1515,489" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="1515,470.0 1496,441.0" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="1562" y="352" font-size="16" fill="#111" text-anchor="start" font-weight="700" >SSR, après le contacteur : règle la chauffe</text>
+<text x="1562" y="375" font-size="15" fill="#111" text-anchor="start" font-weight="400" >environ 18 W à 14,5 A, sur radiateur relié à la terre</text>
+<text x="1562" y="443" font-size="16" fill="#111" text-anchor="start" font-weight="700" >Commutateur Auto/Manuel, pôle 1</text>
+<text x="1562" y="466" font-size="15" fill="#111" text-anchor="start" font-weight="400" >fermé en MANUEL, court-circuite le SSR</text>
+<text x="1562" y="487" font-size="15" fill="#111" text-anchor="start" font-weight="400" >16 A sous 250 V~, à manœuvrer S1 sur 0</text>
+<rect x="1378" y="568" width="44" height="90" rx="2" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
+<text x="1460" y="605" font-size="17" fill="#111" text-anchor="start" font-weight="700" >Résistances du four, 3,2 kW</text>
+<text x="1460" y="628" font-size="15" fill="#111" text-anchor="start" font-weight="400" >≈ 15 Ω ; fil bague 1 côté SSR, fil bague 2 côté borne 2</text>
+<rect x="1366" y="706" width="68" height="66" rx="6" fill="#fff" stroke="#222" stroke-width="3" stroke-dasharray=""/>
+<polyline points="1400,706 1400,724.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="1400,753.5 1400,772" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<polyline points="1400,753.5 1381,725.5" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
+<text x="1460" y="732" font-size="17" fill="#111" text-anchor="start" font-weight="700" >Contacteur de puissance, 2–1 : neutre</text>
+<text x="1460" y="755" font-size="15" fill="#8a4b00" text-anchor="start" font-weight="400" >fil bague 2 vu débranché en décembre : à remettre</text>
 <polyline points="75,848 1990,848" fill="none" stroke="#2e9e3f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray=""/>
 <text x="40" y="855" font-size="19" fill="#1d6b2a" text-anchor="start" font-weight="700" >PE</text>
 <text x="1000" y="880" font-size="16" fill="#1d6b2a" text-anchor="middle" font-weight="700" >terre : carcasse du four, radiateur du SSR, boîtier métallique</text>
 <rect x="40" y="900" width="650" height="515" rx="10" fill="#fff" stroke="#1c4fa0" stroke-width="3" stroke-dasharray=""/>
 <text x="58" y="932" font-size="19" fill="#1c4fa0" text-anchor="start" font-weight="700" >Fonctionnement</text>
-<text x="58" y="962.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >AUTO (S1 au repos) : un appui sur BP colle K1. Son 3e contact le</text>
-<text x="58" y="987.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >maintient et alimente l’électronique. Le SSR règle la chauffe.</text>
-<text x="58" y="1013.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
-<text x="58" y="1038.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >MAN (S1 actionné) : S1a ponte le SSR, minuterie et potentiomètre</text>
-<text x="58" y="1064.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >pilotent K1. L’électronique est éteinte.</text>
-<text x="58" y="1089.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
-<text x="58" y="1115.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >Limite θ dépassée : K1 retombe et l’ESP32 s’éteint. Rien ne repart</text>
-<text x="58" y="1140.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >au refroidissement : il faut un nouvel appui sur BP.</text>
-<text x="58" y="1166.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
-<text x="58" y="1191.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >Fin de cuisson ou abandon : l’ESP32 ouvre le SSR, mais K1 reste</text>
-<text x="58" y="1217.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >collé. La coupure se fait à la main, par Q0.</text>
-<text x="58" y="1242.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
-<text x="58" y="1268.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >Microcoupure du secteur : K1 retombe, la cuisson est perdue.</text>
+<text x="58" y="962.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >AVANT, EN AUTO : minuterie sur 0, variateur au maximum, thermo-</text>
+<text x="58" y="987.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >régulateur 20 °C au-dessus du maximum du programme (1200 °C</text>
+<text x="58" y="1013.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >au plus), commutateur sur Auto, puis S1 sur I.</text>
+<text x="58" y="1038.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
+<text x="58" y="1064.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >AUTO : un appui sur le poussoir colle le contacteur. Il se maintient</text>
+<text x="58" y="1089.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >par 13–14 et alimente l’ESP32. Le SSR règle la chauffe.</text>
+<text x="58" y="1115.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
+<text x="58" y="1140.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >Consigne du thermo-régulateur atteinte, porte ouverte, S1 sur 0 ou</text>
+<text x="58" y="1166.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >coupure de courant : le contacteur retombe et l’ESP32 s’éteint.</text>
+<text x="58" y="1191.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >Rien ne repart sans un nouvel appui.</text>
+<text x="58" y="1217.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
+<text x="58" y="1242.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >Fin ou défaut : l’ESP32 coupe le SSR, le contacteur reste collé</text>
+<text x="58" y="1268.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >(H2 allumé). Mettre S1 sur 0.</text>
 <text x="58" y="1293.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
-<text x="58" y="1319.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >AVANT CHAQUE CUISSON EN AUTO : potentiomètre à zéro (sinon il</text>
-<text x="58" y="1344.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >peut recoller K1 après une coupure), limite θ un peu au-dessus</text>
-<text x="58" y="1370.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >du maximum du programme.</text>
+<text x="58" y="1319.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >MANUEL : SSR court-circuité, poussoir et automaintien sans effet.</text>
+<text x="58" y="1344.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >Minuterie et variateur comme aujourd’hui. L’ESP32 s’allume et</text>
+<text x="58" y="1370.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >s’éteint avec le contacteur, sans effet sur la chauffe.</text>
 <rect x="710" y="900" width="650" height="515" rx="10" fill="#fff" stroke="#a30000" stroke-width="3" stroke-dasharray=""/>
-<text x="728" y="932" font-size="19" fill="#a30000" text-anchor="start" font-weight="700" >Rôle des contacts S1b et S1c</text>
-<text x="728" y="962.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >S1b, en série dans l’automaintien. Sans lui, en MAN, le</text>
-<text x="728" y="987.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >potentiomètre colle K1, le 3e contact le maintient, et minuterie et</text>
-<text x="728" y="1013.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >potentiomètre ne coupent plus : pleine puissance, SSR ponté,</text>
-<text x="728" y="1038.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >jusqu’à la limite θ.</text>
-<text x="728" y="1064.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
-<text x="728" y="1089.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >S1c, en série avec l’alimentation 5 V. La bobine et l’alimentation</text>
-<text x="728" y="1115.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >sont sur le même nœud : sans lui, en MAN, le potentiomètre</text>
-<text x="728" y="1140.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >allumerait et éteindrait l’ESP32 à chaque cycle.</text>
-<text x="728" y="1166.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
-<text x="728" y="1191.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >L’alimentation ne peut pas réalimenter la bobine : elle est en</text>
-<text x="728" y="1217.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >parallèle, et ne renvoie pas de tension vers son entrée.</text>
-<text x="728" y="1242.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
-<text x="728" y="1268.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >SSR en court-circuit, ou ESP32 bloqué SSR fermé : la chauffe</text>
-<text x="728" y="1293.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >continue jusqu’à la limite θ, ou jusqu’à Q0. L’alarme (GPIO 26)</text>
-<text x="728" y="1319.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >prévient, si l’ESP32 fonctionne. K2, plus tard, couperait seul :</text>
-<text x="728" y="1344.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >contact NO, tenir BP le temps que l’ESP32 démarre.</text>
+<text x="728" y="932" font-size="19" fill="#a30000" text-anchor="start" font-weight="700" >Ce que le montage ne couvre pas</text>
+<text x="728" y="962.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >• Contacteur resté collé : S1 ne coupe que la bobine. En AUTO,</text>
+<text x="728" y="987.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >  le SSR coupe encore. Si le SSR est aussi passant, ou en MANUEL,</text>
+<text x="728" y="1013.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >  seul le tableau ou la prise arrête la chauffe.</text>
+<text x="728" y="1038.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
+<text x="728" y="1064.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >• SSR resté passant : le four monte jusqu’à la consigne du thermo-</text>
+<text x="728" y="1089.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >  régulateur, même après la fin de la cuisson tant que S1 est sur I.</text>
+<text x="728" y="1115.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >  Ce réglage est à refaire pour chaque programme.</text>
+<text x="728" y="1140.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
+<text x="728" y="1166.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >• Minuterie oubliée au-dessus de 0 en AUTO : elle contourne</text>
+<text x="728" y="1191.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >  l’automaintien, et le contacteur peut recoller seul.</text>
+<text x="728" y="1217.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
+<text x="728" y="1242.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >• Variateur : s’il ouvre même un instant au maximum, la cuisson est</text>
+<text x="728" y="1268.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >  perdue. Si son électronique n’est alimentée qu’après l’appui, tenir</text>
+<text x="728" y="1293.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >  le poussoir jusqu’à ce que H2 reste allumé.</text>
 <rect x="1380" y="900" width="640" height="515" rx="10" fill="#fff" stroke="#8a4b00" stroke-width="3" stroke-dasharray=""/>
-<text x="1398" y="932" font-size="19" fill="#8a4b00" text-anchor="start" font-weight="700" >Montage et essais</text>
-<text x="1398" y="962.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >• Q0 doit couper la puissance (2 pôles, 16 A), pas seulement la</text>
-<text x="1398" y="987.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >  commande : c’est la seule coupure si K1 reste collé.</text>
-<text x="1398" y="1013.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >• S1 : 1 pôle NO 25 A + 2 contacts NC, actionnés ensemble.</text>
-<text x="1398" y="1038.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >• BP et 3e contact : 230 V, prévus pour l’appel de courant de</text>
-<text x="1398" y="1064.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >  l’alimentation 5 V et de la bobine.</text>
-<text x="1398" y="1089.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >• Relever : tension de la bobine ; le potentiomètre hache-t-il la</text>
-<text x="1398" y="1115.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >  bobine (supposé) ou la puissance ?</text>
-<text x="1398" y="1140.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >• RC (100 Ω + 100 nF X2) ou varistance sur la bobine K1.</text>
-<text x="1398" y="1166.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
-<text x="1398" y="1191.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >À froid, avec une lampe à la place des résistances :</text>
-<text x="1398" y="1217.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >1. AUTO, potentiomètre à zéro : BP colle K1, l’ESP32 démarre.</text>
-<text x="1398" y="1242.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >2. Limite θ au minimum : K1 retombe, et ne recolle pas quand on</text>
-<text x="1398" y="1268.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >    la remonte.</text>
-<text x="1398" y="1293.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >3. MAN : K1 suit le potentiomètre, l’ESP32 reste éteint.</text>
-<text x="1398" y="1319.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >4. MAN, potentiomètre à zéro : BP n’a aucun effet.</text></svg>
+<text x="1398" y="932" font-size="19" fill="#8a4b00" text-anchor="start" font-weight="700" >À relever et à essayer</text>
+<text x="1398" y="962.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >1. Bornes 13 et 14 : libres ? Second fil de la bobine en A2 ? Sinon,</text>
+<text x="1398" y="987.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >    bloc additionnel LA1KN20.</text>
+<text x="1398" y="1013.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >2. Minuterie, fils retirés : ouverte sur 0, environ 0 Ω sur 20 min</text>
+<text x="1398" y="1038.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >    entre noir/blanc-vert et noir/blanc. Autre résultat : ne pas câbler.</text>
+<text x="1398" y="1064.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >3. Retirer le fil brun dénudé de la borne 4, rebrancher les terres.</text>
+<text x="1398" y="1089.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >4. En manuel au maximum, H2 allumé sans clignoter.</text>
+<text x="1398" y="1115.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
+<text x="1398" y="1140.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >Essais en AUTO, commande du SSR débranchée :</text>
+<text x="1398" y="1166.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >• S1 sur I : rien. Un appui : H2 et l’ESP32 s’allument, les</text>
+<text x="1398" y="1191.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >  résistances restent froides.</text>
+<text x="1398" y="1217.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >• Baisser puis remonter la consigne, ouvrir puis fermer la porte,</text>
+<text x="1398" y="1242.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >  S1 sur 0 puis I : chaque fois, rien ne repart sans appui.</text>
+<text x="1398" y="1268.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" > </text>
+<text x="1398" y="1293.5" font-size="16" fill="#111" text-anchor="start" font-weight="400" >Détails : préconisation « Cablage four », pages 2 et 3. À faire</text>
+<text x="1398" y="1319.0" font-size="16" fill="#111" text-anchor="start" font-weight="400" >contrôler avant la première mise sous tension.</text></svg>
