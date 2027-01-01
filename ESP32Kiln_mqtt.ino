@@ -56,19 +56,20 @@ const char *MQTT_State_Names[] = {"Aucun programme","Prêt","En cours","En pause
 // Same order as PROGRAM_ERROR_STATE
 const char *MQTT_Error_Names[] = {
   "Fichier programme illisible","Ligne de programme trop longue","Caractère interdit dans le programme",
-  "Température maximale dépassée","Température trop basse","Boîtier trop chaud",
+  "Température de sécurité dépassée : mettre le bouton général sur 0 !","Température trop basse","Boîtier trop chaud",
   "Sonde du four non connectée","Erreur de lecture de la sonde du four","Erreur du thermocouple du four",
   "Sonde du boîtier non connectée","Erreur de lecture de la sonde du boîtier","Erreur du thermocouple du boîtier",
   "Abandon par l'utilisateur","La température ne monte pas malgré la chauffe",
-  "La température monte chauffe coupée : relais SSR collé ? Couper le courant !",
-  "Non démarré : programme trop chaud pour la sonde ou le maximum réglé","Non démarré : sonde non prête"
+  "La température monte chauffe coupée : SSR bloqué ? Mettre le bouton général sur 0 !",
+  "Non démarré : programme trop chaud pour la sonde ou le maximum réglé","Non démarré : sonde non prête",
+  "Non démarré : mise à jour en cours","Cuisson précédente interrompue"
 };
 
 struct MQTT_ENTITY {
   const char *component;
   const char *id;       // key in the state JSON
   const char *name;
-  const char *extra;    // additional discovery fields
+  const char *extra;    // additional discovery fields, NULL - not available: Home Assistant removes it if it knew it
 };
 
 #define MQTT_TEMPERATURE "\"dev_cla\":\"temperature\",\"stat_cla\":\"measurement\",\"unit_of_meas\":\"°C\",\"sug_dsp_prc\":0"
@@ -102,7 +103,11 @@ const MQTT_ENTITY MQTT_Entities[] = {
   {"binary_sensor","problem","Problème","\"dev_cla\":\"problem\""},
   {"binary_sensor","sensor_problem","Problème de sonde","\"dev_cla\":\"problem\""},
   {"binary_sensor","alarm","Alarme","\"ic\":\"mdi:bell-ring\""},
+#ifdef EMR_RELAY_PIN
   {"binary_sensor","emr","Contacteur de sécurité","\"dev_cla\":\"power\""},
+#else
+  {"binary_sensor","emr","",NULL},
+#endif
 #ifdef SSR_FAN_PIN
   {"binary_sensor","ssr_fan","Ventilateur radiateur SSR","\"dev_cla\":\"running\",\"ic\":\"mdi:fan\""},
 #endif
@@ -139,7 +144,10 @@ struct MQTT_SNAPSHOT {
   uint8_t steps, error;
   uint16_t power;
   PROGRAM_RUN_STATE state;
-  bool alarm, emr, sensor_ok, fan;
+  bool alarm, sensor_ok, fan;
+#ifdef EMR_RELAY_PIN
+  bool emr;
+#endif
   time_t start, end;
   char program[MAX_PROGNAME+1];
   char description[81];
@@ -245,7 +253,9 @@ uint8_t cmd=MQTT_pending_cmd.exchange(MQTT_CMD_NONE);
   s.error=Program_error;
   s.state=Program_run_state;
   s.alarm=ALARM_countdown>0;
+#ifdef EMR_RELAY_PIN
   s.emr=digitalRead(EMR_RELAY_PIN);
+#endif
   s.sensor_ok=(TempA_status==TC_OK);
   s.start=Program_run_start;
   s.end=Program_run_end;
@@ -353,7 +363,10 @@ char error[24];
   mqtt_add_number("energy",s.energy);
 #endif
   mqtt_add("\"sensor_problem\":\"%s\",",s.sensor_ok ? "OFF" : "ON");
-  mqtt_add("\"problem\":\"%s\",\"alarm\":\"%s\",\"emr\":\"%s\",",(s.error || s.state==PR_ABORTED) ? "ON" : "OFF",s.alarm ? "ON" : "OFF",s.emr ? "ON" : "OFF");
+  mqtt_add("\"problem\":\"%s\",\"alarm\":\"%s\",",(s.error || s.state==PR_ABORTED) ? "ON" : "OFF",s.alarm ? "ON" : "OFF");
+#ifdef EMR_RELAY_PIN
+  mqtt_add("\"emr\":\"%s\",",s.emr ? "ON" : "OFF");
+#endif
 #ifdef SSR_FAN_PIN
   mqtt_add("\"ssr_fan\":\"%s\",",s.fan ? "ON" : "OFF");
 #endif
@@ -380,7 +393,8 @@ const char *component,*id,*name;
   if(pos<MQTT_Entities_cnt){
     const MQTT_ENTITY &e=MQTT_Entities[pos];
     component=e.component; id=e.id; name=e.name;
-    mqtt_add("{\"stat_t\":\"%s\",\"val_tpl\":\"{{ value_json.%s }}\",\"exp_aft\":%lu,%s",MQTT_state_topic,id,max(60UL,MQTT_config.interval*4UL),e.extra);
+    if(e.extra)
+      mqtt_add("{\"stat_t\":\"%s\",\"val_tpl\":\"{{ value_json.%s }}\",\"exp_aft\":%lu,%s",MQTT_state_topic,id,max(60UL,MQTT_config.interval*4UL),e.extra);
   }else{
     const MQTT_BUTTON &b=MQTT_Buttons[pos-MQTT_Entities_cnt+1];
     component="button"; id=b.payload; name=b.name;
@@ -389,7 +403,7 @@ const char *component,*id,*name;
   }
   snprintf(topic,sizeof(topic),"homeassistant/%s/%s/%s/config",component,MQTT_device_id,id);
 
-  if(MQTT_buffer[0]) // button that is not allowed is sent empty, so Home Assistant removes it
+  if(MQTT_buffer[0]) // button that is not allowed, or output that does not exist, is sent empty, so Home Assistant removes it
     mqtt_add(",\"name\":\"%s\",\"uniq_id\":\"%s_%s\",\"avty_t\":\"%s\",\"dev\":{\"ids\":[\"%s\"],\"name\":\"Four\",\"mf\":\"ESP32Kiln\",\"mdl\":\"ESP32\",\"sw\":\"%s\",\"cu\":\"http://%s/\"}}",
       name,MQTT_device_id,id,MQTT_status_topic,MQTT_device_id,PVer,WiFi.localIP().toString().c_str());
   MQTT_client.publish(topic,1,true,MQTT_buffer);

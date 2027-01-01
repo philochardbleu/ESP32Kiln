@@ -1,4 +1,10 @@
 2.1 (2026.12.29)
+- the second relay (GPIO21) is off by default: EMR_RELAY_PIN in ESP32Kiln.h. Its entity is removed from Home Assistant
+- a stuck SSR is also detected after the firing, with alarm; messages say to set the main switch to 0, also at the normal end
+- a firing is aborted 10C over the highest temperature of its program, instead of MAX_Temperature. MAX_Temperature is 1200C by default
+- the LCD shows, before the start, what to set by hand on the kiln: thermostat 20C over the program (1200C at most), timer, energy regulator
+- a firing that did not reach its end (power failure, restart, error) is reported at the next start. Nothing heats by itself
+- fixed: after a crash or a restart during a firing, the SSR could stay on, as the outputs keep their level and were not set low
 - the commands of the web page (start, pause, stop, abort), its live readings and the upload of a program are only accepted with the random string (128 bits) given by the board at login. Before, any device of the network could send them
 - the web page tells when a command was refused or not sent, and goes back to the login when the board has restarted. It also notices within 15 seconds that the kiln does not answer any more
 - fixed: an abort or a stop sent just after a start, while the log files were being created, was lost (LCD and web page)

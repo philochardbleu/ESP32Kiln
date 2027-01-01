@@ -11,7 +11,6 @@
 hw_timer_t *timer = NULL;
 volatile SemaphoreHandle_t timerSemaphore;
 portMUX_TYPE timerMux = portMUX_INITIALIZER_UNLOCKED;
-HEAT_GUARD Heat_guard;                 // watches if temperature follows the heater
 
 // Program task should be back every second - if it hangs, timer interrupt turns the heater off
 #define PROGRAM_LOOP_TIMEOUT 20        // seconds
@@ -336,7 +335,7 @@ boolean ok;
 //
 const char *Program_error_text(){
   switch(Program_error){
-    case PR_ERR_TOO_HOT: return TXT("Température maximale dépassée","Maximum temperature exceeded");
+    case PR_ERR_TOO_HOT: return TXT("Température de sécurité dépassée. Mettez le bouton général sur 0 !","Safety temperature exceeded. Set the main switch to 0!");
     case PR_ERR_TOO_COLD: return TXT("Température sous le minimum","Temperature below minimum");
     case PR_ERR_TOO_HOT_HOUSING: return TXT("Carter du four trop chaud","Housing too hot");
     case PR_ERR_MAX31A_NC: return TXT("Le module de la sonde du four ne répond plus","Kiln thermocouple module stopped responding");
@@ -347,9 +346,10 @@ const char *Program_error_text(){
     case PR_ERR_MAX31B_KPROBE: return TXT("Sonde du carter en défaut","Housing thermocouple failed");
     case PR_ERR_USER_ABORT: return TXT("Abandonné par l'utilisateur","Aborted by user");
     case PR_ERR_NO_RISE: return TXT("Le four chauffe mais la température ne monte pas","Heating, but temperature does not rise");
-    case PR_ERR_HEATER_STUCK: return TXT("Chauffe coupée mais la température monte : SSR bloqué ? Coupez le courant !","Heater is off, but temperature keeps rising - SSR stuck? Cut the power!");
+    case PR_ERR_HEATER_STUCK: return TXT("Chauffe coupée mais la température monte : SSR bloqué ? Mettez le bouton général sur 0 !","Heater is off, but temperature keeps rising - SSR stuck? Set the main switch to 0!");
     case PR_ERR_PROGRAM_TOO_HOT: return TXT("Non démarré : programme au-dessus du maximum autorisé ou de la plage de la sonde","Not started: program is hotter than the maximum temperature or the thermocouple range");
     case PR_ERR_UPDATE: if(Update_running) return TXT("Non démarré : mise à jour en cours","Not started: update in progress"); break;
+    case PR_ERR_INTERRUPTED: return TXT("Cuisson précédente interrompue. Vérifiez le four avant de continuer.","Previous firing was interrupted. Check the kiln before you go on.");
     case PR_ERR_NO_SENSOR: if(TempA_status==TC_OK) return TXT("Non démarré : la sonde n'était pas prête","Not started: thermocouple was not ready"); break;
   }
   return TC_status_text(TempA_status);
@@ -627,14 +627,66 @@ void START_Program(){
 }
 
 
+#define FAULT_MARGIN 10   // C over the hottest point of the program. The thermostat of the kiln, set by hand about 20 C over it, comes next
+
+// Temperature that aborts the firing. Programs are limited to Max_allowed_temp(), so the margin is added after: a program may use the whole range
+//
+double Cutoff_temp(){
+double top=Program_start_temp;    // a program can start in a hot kiln and only go down
+
+  if(Program_run_state==PR_CALIBRATE) return Max_allowed_temp();
+  for(uint8_t a=0;a<Program_run_size;a++) if(Program_run[a].temp>top) top=Program_run[a].temp;
+  return min(top,(double)Max_allowed_temp())+FAULT_MARGIN;
+}
+
+
+// Mark kept in flash while the kiln is fired. Found at start, it means that the firing did not reach its end.
+// Written after one minute and removed once, so two flash writes for each firing and none when the board is just turned on and off.
+// An error keeps it, as the power can go off before anybody reads the message. Removed when another program is loaded
+//
+boolean Firing_mark=false;
+
+void Load_firing_mark(){
+Preferences nvs;
+
+  DBG dbgLog(LOG_INFO,"[PRG] Reset reason: %d\n",(int)esp_reset_reason());
+  if(!nvs.begin("kiln",true)) return;   // nothing saved yet
+  Firing_mark=nvs.isKey("firing");
+  nvs.end();
+  if(Firing_mark) Program_error=PR_ERR_INTERRUPTED;
+}
+
+// Called every second by the program task
+//
+void Update_firing_mark(){
+static uint8_t seconds=0;
+boolean want=Firing_mark;
+Preferences nvs;
+
+  if(Program_active()){
+    if(seconds<60) seconds++;
+    else want=true;
+  }else{
+    seconds=0;
+    if(!Program_error || Program_error==PR_ERR_USER_ABORT) want=false;
+  }
+  if(want==Firing_mark) return;
+  Firing_mark=want;
+  if(!nvs.begin("kiln",false)) return;
+  if(want) nvs.putBool("firing",true);
+  else nvs.remove("firing");
+  nvs.end();
+}
+
+
 // Check all possible safety measures - if something is wrong - abort
 //
 void SAFETY_Check(){
   if(kiln_temp<Prefs[PRF_MIN_TEMP].value.uint8){
     DBG dbgLog(LOG_ERR,"[PRG] Safety check failed - MIN temperature < %d\n",Prefs[PRF_MIN_TEMP].value.uint8);
     ABORT_Program(PR_ERR_TOO_COLD);
-  }else if(kiln_temp>Max_allowed_temp()){
-    DBG dbgLog(LOG_ERR,"[PRG] Safety check failed - MAX temperature > %d\n",Max_allowed_temp());
+  }else if(kiln_temp>Cutoff_temp()){
+    DBG dbgLog(LOG_ERR,"[PRG] Safety check failed - MAX temperature > %.0f\n",Cutoff_temp());
     ABORT_Program(PR_ERR_TOO_HOT);  
   }
   if(case_temp>Prefs[PRF_MAX_HOUSING_TEMP].value.uint16){
@@ -664,6 +716,7 @@ void SAFETY_Check(){
 void Program_Loop(void *parameter)
 {
   static uint16_t cnt1 = 0;
+  static boolean fired = false;   // has something been heated since the start
 
   for (;;)
   {
@@ -740,12 +793,24 @@ void Program_Loop(void *parameter)
 
       // Every second, also during calibration
       if (Program_active())
+      {
+        fired = true;
         SAFETY_Check();
+      }
+      Update_firing_mark();
 
       // Do the PID stuff
       if (!Program_active())
       { // nothing to run - whatever has happened before, do not heat
-        Heat_guard.reset();
+        // The ESP32 cuts the heater only with the SSR, so a stuck one has to be noticed after the firing too. Repeated every HEAT_STUCK_RISE
+        // Not before the first firing: in manual mode the SSR is bypassed, and the kiln heats with the ESP32 powered but idle
+        if (fired && Heat_guard.update(now, kiln_temp, 0, false, false, 0) == HEAT_STUCK)
+        {
+          DBG dbgLog(LOG_ERR, "[PRG] Temperature is rising and no program is running - SSR stuck?\n");
+          Program_error = PR_ERR_HEATER_STUCK;
+          START_Alarm();
+          Heat_guard.reset();
+        }
         KilnPID.SetMode(MANUAL);
         pid_out = 0;
         Disable_SSR();
@@ -791,6 +856,8 @@ void Program_Loop(void *parameter)
 */
 void Program_Setup(){
  
+  Load_firing_mark();
+
   // Start interupt timer handler - 1s
   // Create semaphore to inform us when the timer has fired
   timerSemaphore = xSemaphoreCreateBinary();

@@ -262,7 +262,7 @@ char tmp[30];
         break;
       case PRF_MAX_TEMP:
         Prefs[PRF_MAX_TEMP].type=UINT16;
-        Prefs[PRF_MAX_TEMP].value.uint16=1350;
+        Prefs[PRF_MAX_TEMP].value.uint16=1200;
         break;
       case PRF_MAX_HOUSING_TEMP:
         Prefs[PRF_MAX_HOUSING_TEMP].type=UINT16;
