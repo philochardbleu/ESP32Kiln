@@ -194,11 +194,11 @@ GND   | GND
 
 **Wiring diagrams (in French)**
 
-Low voltage side: ESP32 WROVER, MAX31856, ST7796S LCD, encoder, SSR and small relay.
+Low voltage side: ESP32 WROVER, MAX31856, ST7796S LCD, encoder, SSR, radiator sensor and fan. GPIO 21 is kept in reserve.
 
 ![Low voltage wiring](Documentation/schemas/ESP32Kiln_schema_1_basse_tension.png)
 
-Mains side, for a single-phase 16 A NABER kiln from 1980 whose main relay is powered by the small relay. **Mains voltage can kill**: this is a principle, the inside of the kiln was not surveyed. Dashed orange parts are assumptions, to be checked on the kiln before wiring; purple parts are recommended additions.
+Mains side, for a single-phase 16 A NABER kiln from 1980 whose power contactor is closed by a push button: its third contact holds it closed and powers the electronics. There is no EMR on GPIO 21, and the kiln is cut by hand with the main switch. **Mains voltage can kill**: this is a principle, the inside of the kiln was not surveyed. Dashed orange parts are assumptions, to be checked on the kiln before wiring; purple parts are recommended additions.
 
 ![Mains side principle](Documentation/schemas/ESP32Kiln_schema_2_secteur.png)
 
