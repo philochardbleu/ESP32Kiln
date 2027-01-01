@@ -206,7 +206,7 @@ Low voltage side: ESP32 WROVER, MAX31856, ST7796S LCD, encoder, SSR, radiator se
 
 ![Low voltage wiring](Documentation/schemas/ESP32Kiln_schema_1_basse_tension.png)
 
-Mains side, for a single-phase 16 A NABER kiln from 1980 whose power contactor is closed by a push button: its third contact holds it closed and powers the electronics. There is no EMR on GPIO 21, and the kiln is cut by hand with the main switch. **Mains voltage can kill**: this is a principle, the inside of the kiln was not surveyed. Dashed orange parts are assumptions, to be checked on the kiln before wiring; purple parts are recommended additions.
+Mains side, for a single-phase Naber N 50 P kiln (220 V, 14,5 A): a push button closes the power contactor, its contact 13-14 holds it closed, and its outputs power the electronics. An Auto/Manual switch bypasses the SSR in manual. There is no EMR on GPIO 21: the ESP32 can't open the contactor, and the kiln's own thermo-regulator is the only automatic cut-off if the SSR stays on. **Mains voltage can kill**: have the wiring checked before power on. Dashed orange parts are to be checked on the kiln first, purple parts are to be added.
 
 ![Mains side principle](Documentation/schemas/ESP32Kiln_schema_2_secteur.png)
 
