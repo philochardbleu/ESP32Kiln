@@ -68,7 +68,7 @@ const DEFAULT_PREFS: Record<string, string | number> = {
   LOG_Window: 30,
   LOG_Files_Limit: 40,
   MIN_Temperature: 10,
-  MAX_Temperature: 1350,
+  MAX_Temperature: 1200,
   MAX_Housing_Temperature: 130,
   Thermal_Runaway: 30,
   Alarm_Timeout: 0,
@@ -109,16 +109,19 @@ function logBaseName(d: Date): string {
   return `${String(d.getFullYear()).slice(2)}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 }
 
-function parseProgram(content: string): Step[] | null {
+// Same checks and messages as ESP32Kiln_profile.h
+function checkProgram(content: string, maxTemp: number): { steps: Step[]; error?: string } {
   const steps: Step[] = [];
-  for (const raw of content.split("\n")) {
-    const line = raw.trim();
-    if (!line || line.startsWith("#")) continue;
-    const m = /^(\d+):(\d+):(\d+)$/.exec(line);
-    if (!m) return null;
+  for (const [i, raw] of content.split("\n").entries()) {
+    const line = raw.split("#")[0].trim();
+    if (!line) continue;
+    const m = /^(\d{1,4}):(\d{1,4}):(\d{1,4})$/.exec(line);
+    if (!m) return { steps, error: `Line ${i + 1}: a step is temperature:ramp:hold, whole numbers up to 9999` };
+    if (+m[1] > maxTemp) return { steps, error: `Line ${i + 1}: temperature over the maximum, ${maxTemp}C` };
     steps.push({ temp: +m[1], togo: +m[2], dwell: +m[3] });
+    if (steps.length > 40) return { steps, error: `Line ${i + 1}: more than 40 steps` };
   }
-  return steps.length > 0 && steps.length <= 40 ? steps : null;
+  return steps.length ? { steps } : { steps, error: "No step in this program" };
 }
 
 function firstLine(content: string): string {
@@ -191,8 +194,9 @@ class MockKiln {
   load(name: string): boolean {
     if (this.status === PR.RUNNING || this.status === PR.PAUSED) return false;
     const file = this.programs.get(name);
-    const steps = file && parseProgram(file.content);
-    if (!steps) return false;
+    if (!file) return false;
+    const { steps, error } = checkProgram(file.content, Number(this.prefs.MAX_Temperature));
+    if (error) return false;
     this.programName = name;
     this.steps = steps;
     this.status = PR.READY;
@@ -603,11 +607,12 @@ export function kilnMock(): Plugin {
             const body = await readBody(req);
             if (body.length > MAX_PROG_FILE_SIZE + 1024) return sendJson(res, 406, { error: "File too large" });
             const file = parseMultipartFile(req, body);
-            if (!file || !/^[\w.-]+$/.test(file.filename) || file.filename === "index.html") {
-              return sendJson(res, 406, { error: "Invalid filename" });
+            if (!file || !/^[\w.]{1,19}$/.test(file.filename) || file.filename === "index.html") {
+              return sendJson(res, 400, { error: "Invalid filename" });
             }
             const content = file.data.toString("utf8").replace(/\r\n/g, "\n");
-            if (!parseProgram(content)) return sendJson(res, 400, { error: "Invalid program structure" });
+            const { error } = checkProgram(content, Number(kiln.prefs.MAX_Temperature));
+            if (error) return sendJson(res, 400, { error });
             kiln.programs.set(file.filename, { content });
             return sendJson(res, 200, { ok: true });
           }

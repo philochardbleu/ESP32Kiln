@@ -107,6 +107,13 @@ String json_escape(const String& src) {
   out.reserve(src.length());
   for (unsigned int i = 0; i < src.length(); i++) {
     char c = src[i];
+    uint8_t n = utf8_char_len(src.c_str() + i, src.length() - i);
+    if (n > 1) {    // accents and other characters of several bytes
+      out += src.substring(i, i + n);
+      i += n - 1;
+      continue;
+    }
+    if (!n) c = '?';    // not UTF-8: the whole answer would be unreadable
     if (c == '"') out += "\\\"";
     else if (c == '\\') out += "\\\\";
     else if (c == '\n') out += "\\n";
@@ -407,15 +414,20 @@ void api_program_upload(AsyncWebServerRequest *request, String filename, size_t 
     up->error = "File too large";
     return;
   }
-  for (size_t i = 0; i < len; i++) {
-    if (!check_valid_chars(data[i])) {
-      up->error = "Invalid characters in file";
-      return;
-    }
-  }
   memcpy(up->data + up->len, data, len);
   up->len += len;
   if (final) up->complete = true;
+}
+
+String profile_error_text(const PROFILE_CHECK &res) {
+  String txt = res.line ? "Line " + String(res.line) + ": " : String();
+  switch (res.error) {
+    case PROFILE_TOO_HOT: return txt + "temperature over the maximum, " + String((int)Max_allowed_temp()) + "C";
+    case PROFILE_BAD_TEXT: return txt + "the text is not in UTF-8";
+    case PROFILE_TOO_MANY: return txt + "more than " + String(MAX_PRG_LENGTH) + " steps";
+    case PROFILE_EMPTY: return "No step in this program";
+    default: return txt + "a step is temperature:ramp:hold, whole numbers up to 9999";
+  }
 }
 
 // POST /api/programs/upload
@@ -432,18 +444,18 @@ void api_program_save(AsyncWebServerRequest *request) {
     return;
   }
 
-  String path = String(PRG_Directory) + "/" + up->name;
-  File f = SPIFFS.open(path.c_str(), "w");
-  if (f) {
-    f.write(up->data, up->len);
-    f.close();
+  // Everything is checked before the files are touched: a bad program must not replace a good one
+  const char *data = (const char*)up->data;
+  size_t len = up->len;
+  if (len >= 3 && !memcmp(data, "\xEF\xBB\xBF", 3)) {   // mark written by some editors before the text
+    data += 3;
+    len -= 3;
   }
-  if (!File_has_size(path.c_str(), up->len)) {
-    SPIFFS.remove(path.c_str());
+  PROFILE_CHECK res = profile_check(data, len, Max_allowed_temp(), MAX_PRG_LENGTH);
+  if (res.error) {
+    send_json(request, 400, "{\"error\":\"" + profile_error_text(res) + "\"}");
+  } else if (!Save_program(up->name, (const uint8_t*)data, len)) {
     send_json(request, 500, "{\"error\":\"Not saved, storage full?\"}");
-  } else if (Load_program(up->name)) {
-    SPIFFS.remove(path.c_str());
-    send_json(request, 400, "{\"error\":\"Invalid program structure\"}");
   } else {
     send_json(request, 200, "{\"ok\":true}");
   }
@@ -839,11 +851,18 @@ static bool ready = false;
   }, NULL, api_post_preferences_body);
 
   // API: Programs
-  server.on("/api/programs", HTTP_GET, api_get_programs);
+  // A route also gets everything below it: /api/programs/:name comes here too
+  server.on("/api/programs", HTTP_GET, [](AsyncWebServerRequest *request) {
+    if (request->url().startsWith("/api/programs/")) api_get_program_file(request);
+    else api_get_programs(request);
+  });
   server.on("/api/programs/upload", HTTP_POST, api_program_save, api_program_upload);
 
   // API: Logs
-  server.on("/api/logs", HTTP_GET, api_get_logs);
+  server.on("/api/logs", HTTP_GET, [](AsyncWebServerRequest *request) {
+    if (request->url().startsWith("/api/logs/")) api_get_log_file(request);
+    else api_get_logs(request);
+  });
 
   // API: Debug
   server.on("/api/debug", HTTP_GET, api_get_debug);
@@ -869,18 +888,6 @@ static bool ready = false;
     // Route: DELETE /api/programs/:name
     if (url.startsWith("/api/programs/") && request->method() == HTTP_DELETE) {
       api_delete_program(request);
-      return;
-    }
-
-    // Route: GET /api/programs/:name (raw file)
-    if (url.startsWith("/api/programs/") && request->method() == HTTP_GET) {
-      api_get_program_file(request);
-      return;
-    }
-
-    // Route: GET /api/logs/:name
-    if (url.startsWith("/api/logs/") && request->method() == HTTP_GET) {
-      api_get_log_file(request);
       return;
     }
 

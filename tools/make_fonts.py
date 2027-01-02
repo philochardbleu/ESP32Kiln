@@ -12,7 +12,8 @@ import sys
 from PIL import ImageFont
 
 ASCII = "".join(chr(c) for c in range(0x20, 0x7F))
-TEXT = ASCII + "°±×–—…•ÀÂÇÈÉÊËÎÏÔÙÛàâçèéêëîïôùû"
+LATIN1 = "".join(chr(c) for c in range(0xA1, 0x100) if c != 0xAD)   # accents of Western Europe, also ° ± × « »
+TEXT = ASCII + LATIN1 + "ŒœŸ–—…•‘’“”€"
 
 roboto, condensed = sys.argv[1:3]
 FONTS = [  # name, file, variation axes, pixel size, characters
