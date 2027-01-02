@@ -1,6 +1,8 @@
 # ESP32Kiln
 ESP32Kiln is PID temperature controller, for any task involving high temperatures - like burning ceramic, glass fusing, soft metal melting, burning lost wax casting forms - and probably much more.
 
+> **State of version 2.1**: set up for a single-phase Naber N 50 P kiln (1200°C). Tested in an emulated ESP32 only, not on a real board yet. Do the first tests with the kiln unplugged. What has changed since 2.0 is in [Changelog.txt](Changelog.txt).
+
 ## Key features:
 - Interface accessible both from LCD screen and WWW Webpage
 - Unlimited (limited only by storage) temperature programs number, program file size limited to 10KiB (but this is artificial limit - can be extended)
@@ -8,8 +10,8 @@ ESP32Kiln is PID temperature controller, for any task involving high temperature
 - Local preferences on disk, editable with Web interface
 - Online monitoring, program management, editing, graphs and kiln control
 - Build in clock synchronised with NTP servers (if Internet connected)
-- Safety features build in (temperature run out protection, probe failure, SSR failure, kiln insulation failure)
-- Online PIDKiln firmware upgrade with web interface
+- Safety features build in (temperature run out protection, probe failure, SSR failure, kiln insulation failure). After a fault, nothing heats until the power is cut: see [Faults](#faults-and-interrupted-firings)
+- Online firmware upgrade with web interface
 - Syslog type, over the network (UDP) logging to remote server
 - MQTT reporting with automatic discovery in Home Assistant
 - ...simply cool and cheap (comparing to commercially available products) all in one solution
@@ -40,11 +42,12 @@ Optional:
 
 Total expenses for this set should be around 30-40$
 - ESP32-Wrover board: 11-14$ if exactly like mine, but other ESP32-Wrover you can bought for 6$+
-- MAX31855 board: ~2$
+- MAX31856 board (or MAX31855: ~2$)
+- LCD 3.5" ST7796S, SPI
 - K-type thermocouple: 1$-10$ - depending on max temperature it can withstand
 - Encoder: 1$
 - SSR: 4$ + 4$ for radiator
-- 2x10nF capacitors (at least 10nF - with higher capacitance you will have bigger hysteresis, but this actually may be favorable - for now I use 100nF on both MAX31855)
+- Capacitor between T+ and T-, if the thermocouple board has none: 100nF for MAX31856, 10nF for MAX31855
 
 - Mechanical relay EMR SLA-05VDC-SL-C (Songle): 3$
 
@@ -55,7 +58,7 @@ I've already used "kind of" controller made on Linux server and cron procedures,
 So I've made few attempts with Arduino - it was fine, but since I need remote access - ESP will be much better choice. I've started to work on ESP8266, but being afraid that I will be lacking some GPIOs - I've moved to ESP32. And since price difference is negligible, this is the platform of choice for this project.
 It is also beneficial, because it has build in flash memory, that I can use for all required data - without need of connecting additional SD cards. Since I had ESP-Wrover (not ESP32-Wroom), I've also utilised it's PSRAM, but since PIDKiln 1.2 you can also use Wroom module (see Wiki).
 
-MAX31855 comparing to more available MAX6675, is better choice since it allow us to work up to 1350C and it has 3,3V logic.
+MAX31856 is the recommended thermocouple board: it reads seven types of thermocouple, filters the mains frequency and has 3,3V logic. MAX31855 also works up to 1350C with 3,3V logic, but only with type K. MAX6675 stops at 1000C.
 
 The LCD is a 3.5" 320x480 IPS panel with an ST7796S driver, on SPI. It works with 3,3V logic, like the ESP32. Screens are drawn in the PSRAM of the WROVER module, then only what has changed is sent to the LCD.
 
@@ -100,9 +103,11 @@ ESP32	| Encoder
 --------|---------
 +3.3V	| 5V/VCC
 GND	| GND
-32	| Key
-34	| S2
-35	| S1
+32	| Key / SW
+34	| S2 / CLK
+35	| S1 / DT
+
+If turning right goes left, swap the last two.
 
 **Thermocouple module (MAX31856 recommended)**
 
@@ -161,15 +166,13 @@ ESP32	| SSR
 GND	| GND
 19**    | IN
 
+The control input of the SSR must accept 3,3V: its label has to say 3-32 VDC. With 4-32 VDC, the ESP32 can't switch it reliably.
+
 The pins are not driven while the ESP32 starts and GPIO 19 has no internal pull resistor: put 10k between GPIO 19 and GND, so nothing can turn the SSR on at power up. This is a must if the SSR is driven through a transistor.
 
 Second relay (optional, off by default): without it, the ESP32 can't cut the power if the SSR fails closed. The firmware then only raises the alarm and asks, on the LCD and in Home Assistant, to cut the power at the main switch. After a firing it goes on watching the temperature: 50°C of rise with the heater off is reported as a stuck SSR. The last protection is then the thermostat of the kiln, to be set about 20°C over the highest temperature of each program: it opens the contactor, and this also turns the ESP32 off.
 
-A firing never starts again by itself. If it was cut by a power failure or a restart, the LCD says so at the next start, until a program is loaded again.
-
-After a fault (thermocouple, temperature over the limit, no rise, stuck SSR, crash of the controller during a firing), the kiln is locked: no program and no PID tuning can start, from the LCD, the web page or MQTT, until the power is cut. Choosing another program, restarting from the menu or updating the firmware does not unlock it. The cause is shown on the start screen, and stays there after the power came back, until the next firing starts: look for it first. Stopping or aborting a firing yourself is not a fault. The reset button of the board counts as a power cut.
-
-To use this relay, uncomment `EMR_RELAY_PIN` in ESP32Kiln.h:
+To use the second relay, uncomment `EMR_RELAY_PIN` in ESP32Kiln.h:
 
 ESP32   | EMR (SLA-05VDC-SL-C)
 --------|----------------
@@ -195,7 +198,7 @@ GND   | GND
 
 **Alarm**
 
-This ALARM_PIN goes HIGH when program ABORT is called (somethings wrong, or user triggered). You can connect this pin to buzzer or small relay to trigger some other action on failure.
+This ALARM_PIN goes HIGH for `Alarm_Timeout` seconds (preferences, 5 by default, 0 = no alarm) when a firing is aborted, by a fault or by the user, and when a stuck SSR is noticed after the firing. You can connect this pin to buzzer or small relay to trigger some other action on failure.
 
 ESP   | Relay/Buzzer
 ------|-------------
@@ -208,11 +211,35 @@ Low voltage side: ESP32 WROVER, MAX31856, ST7796S LCD, encoder, SSR, radiator se
 
 ![Low voltage wiring](Documentation/schemas/ESP32Kiln_schema_1_basse_tension.png)
 
-Mains side, for a single-phase Naber N 50 P kiln (220 V, 14,5 A): a push button closes the power contactor, its contact 13-14 holds it closed, and its outputs power the electronics. An Auto/Manual switch bypasses the SSR in manual. There is no EMR on GPIO 21: the ESP32 can't open the contactor, and the kiln's own thermo-regulator is the only automatic cut-off if the SSR stays on. **Mains voltage can kill**: have the wiring checked before power on. Dashed orange parts are to be checked on the kiln first, purple parts are to be added.
+Mains side, for a single-phase Naber N 50 P kiln (220 V, 14,5 A): a push button closes the power contactor, its contact 13-14 holds it closed, and its outputs power the electronics. An Auto/Manual switch bypasses the SSR in manual. There is no EMR on GPIO 21: the ESP32 can't open the contactor, and the kiln's own thermo-regulator is the only automatic cut-off if the SSR stays on. **Mains voltage can kill**: have the wiring checked before power on. Dashed orange parts are to be checked on the kiln first, purple parts are to be added. Nothing of it has been wired or tried yet.
+
+The ESP32 has its own type K thermocouple in this kiln. The original platinum-rhodium one stays on the thermo-regulator: never connect it to a module set to type K, the temperature would be wrong.
 
 ![Mains side principle](Documentation/schemas/ESP32Kiln_schema_2_secteur.png)
 
 GPIO 34 and 35 have no internal pull-up: the encoder module needs its own (10k to 3,3V). Both diagrams also exist as SVG in [Documentation/schemas](Documentation/schemas). The older drawings, for the ST7920 LCD, are still in [Documentation](Documentation/PIDKiln_Wiring.png): do not use them with this LCD.
+
+## Faults and interrupted firings
+
+A firing never starts again by itself. If it was cut by a power failure or a restart, the LCD says so at the next start, until a program is loaded again.
+
+After a fault, the kiln is locked: no program and no PID tuning can start, from the LCD, the web page or MQTT, until the power is cut. Choosing another program, restarting from the menu or updating the firmware does not unlock it. The cause is shown on the start screen, and stays there after the power came back, until the next firing starts: look for it first. Stopping or aborting a firing yourself is not a fault. The reset button of the board counts as a power cut.
+
+![Screens after a fault](Documentation/images/ESP32Kiln_LCD_faults.png)
+
+What locks the kiln | When | Preference
+--------------------|------|-----------
+Thermocouple or its module fails | heating stops at once, the firing is aborted when the failures go over the allowed number | `MAX31855_Error_Grace_Count` (5), also for the other modules
+Too hot | 10°C over the highest temperature of the program |
+Too cold | under the minimum during a firing | `MIN_Temperature` (10°C)
+No rise | heating without a rise of 5°C in this time | `Thermal_Runaway` (30 minutes, 0 = not checked)
+Stuck SSR | 50°C of rise with the heater off, also after the firing |
+Housing too hot | only with the second module | `MAX_Housing_Temperature` (130°C)
+Crash of the controller | restart nobody asked for, after the first minute of a firing |
+
+The same faults lock the kiln during PID tuning. A start with the kiln under `MIN_Temperature` is refused, and does not lock anything.
+
+What to do: read the cause, find and repair it, then set the main switch to 0. When the power is back, nothing heats until you start a program.
 
 ## Power consideration
 
@@ -221,12 +248,12 @@ You could power board with just USB, but 5V output from my board (ESP32-Wrover T
 
 ## Installation
 
-This is short version - for detailed one, please see [Wiki documentation](https://github.com/Saur0o0n/pidkiln/wiki/Hardware-assembly)
+This is short version. The [Wiki of the original PIDKiln](https://github.com/Saur0o0n/pidkiln/wiki/Hardware-assembly) has more details, but for its own hardware: for the pins, the LCD and the installation, follow this page.
 
 - Assembly hardware, as specified above.
 - Clone git into the Arduino user programs directory (on Linux "/home/username/Arduino/").
 - Install the ESP32 board package "esp32 by Espressif Systems", version **3.3.13** (recommended) or 4.0.0, from the Boards Manager ([how to](https://docs.espressif.com/projects/arduino-esp32/en/latest/installing.html)).
-- Install the libraries below. This exact set compiles with both board packages (checked on 2026-12-28 for "ESP32 Wrover Module"; not run on a board).
+- Install the libraries below. This exact set compiles with both board packages (checked on 2026-12-28 for "ESP32 Wrover Module", and again with 3.3.13 on 2027-01-01 with the lock after a fault; not run on a board).
 
 Library | Version | Remark
 --------|---------|-------
@@ -240,7 +267,7 @@ Library | Version | Remark
 
 PID AutoTune is not in this list: it is part of the sketch (`ESP32Kiln_autotune.h` and `.cpp`). A `PID_AutoTune_v0` library already installed can stay, it is not used.
 
-- For production use, disable serial debug in PIDKiln.ino - set it on false (''#define DEBUG false'')
+- For production use, disable serial debug in ESP32Kiln.ino: `#define DEBUG false`
 - Select the board "ESP32 Wrover Module" and the partition scheme "Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)". The partitions.csv file of this project replaces that scheme: it gives two application slots of 1.6 MB (updates over the network keep working) on 4 MB of flash, 384 KB for the web pages and 444 KB for your preferences, programs and logs. The menu choice is only needed because the default one refuses programs over 1.2 MB. The program must stay under 1 638 400 bytes.
 - Compile and upload, over USB the first time: a network update can't change the partition table. Changing it erases the stored programs, logs and preferences, so save them before if you are upgrading from version 2.1 or older. This is the last time: they are now on a partition of their own.
 - If you want, open data/etc/pidkiln.conf and edit your WiFi credentials and other parameters. This file and data/programs are only used at the first start, when the board has no preferences yet. Afterwards, change them on the LCD or on the web page.
@@ -323,14 +350,16 @@ Topic (with the default `MQTT_Topic`) | Content
 `esp32kiln/status` | `online` or `offline`
 `esp32kiln/command` | `START`, `RESUME`, `PAUSE`, `STOP` or `ABORT`
 
-`MQTT_Control` decides which commands are accepted: 0 - none, 1 - only `PAUSE`, `STOP` and `ABORT` (default), 2 - all of them. `START` works only when a program is loaded and ready. Commands stored by the broker (retained) are always ignored, so a reconnection can not start a firing.
+`MQTT_Control` decides which commands are accepted: 0 - none, 1 - only `PAUSE`, `STOP` and `ABORT` (default), 2 - all of them. `START` works only when a program is loaded and ready, and never after a fault until the power is cut. Commands stored by the broker (retained) are always ignored, so a reconnection can not start a firing.
 
 MQTT is not a safety device: the connection is not encrypted, and a command can get lost. Do not rely on it to stop the kiln in an emergency.
 
 ## Documentation
 
-- Most of the documentation you can find on [PIDKiln github page](https://github.com/Saur0o0n/pidkiln/wiki) - so please use it
-- Some less formal updates information and step by step instructions will be on [my webpage](https://adrian.siemieniak.net/portal/tag/PIDKiln/)
+- [Changelog.txt](Changelog.txt): what has changed in each version
+- [Wiring diagrams](Documentation/schemas), in French
+- [Wiki of the original PIDKiln](https://github.com/Saur0o0n/pidkiln/wiki): PID tuning, power meter and general explanations. Its pins, LCD and menus are not those of this version
+- Some less formal updates information and step by step instructions are on the [webpage of the author of PIDKiln](https://adrian.siemieniak.net/portal/tag/PIDKiln/)
 
 ## Some future ideas
 
