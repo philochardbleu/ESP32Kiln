@@ -54,7 +54,13 @@ async function apiFetch<T>(
 
   if (!res.ok) {
     const text = await res.text();
-    throw new ApiError(res.status, text || `HTTP ${res.status}`);
+    let message = text || `HTTP ${res.status}`;
+    try {
+      message = JSON.parse(text).error || message;
+    } catch {
+      // not JSON: shown as it is
+    }
+    throw new ApiError(res.status, message);
   }
 
   const contentType = res.headers.get("Content-Type") || "";
@@ -98,7 +104,7 @@ export const api = {
     }),
 
   getProgramFile: (name: string) =>
-    apiFetch<string>(`/api/programs/${encodeURIComponent(name)}`),
+    apiFetch<string>(`/api/programs/${encodeURIComponent(name)}`, { cache: "no-store" }),
 
   uploadProgram: (file: File) => {
     const form = new FormData();

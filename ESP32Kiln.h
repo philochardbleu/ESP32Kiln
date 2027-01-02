@@ -3,6 +3,7 @@
 #include <Syslog.h>
 #include <map>
 #include "ESP32Kiln_sensor.h"
+#include "ESP32Kiln_profile.h"
 
 
 /* 
@@ -213,7 +214,7 @@ const char *Prog_Run_Names[] = {"unknown","Ready","Running","Paused","Aborted","
 typedef enum {
   PR_ERR_FILE_LOAD,       // failed to load file
   PR_ERR_TOO_LONG_LINE,   // program line too long (there is error probably in the line - it should be max. 1111:1111:1111 - so 14 chars, if there where more PIDKiln will throw error without checking why
-  PR_ERR_BAD_CHAR,        // not allowed character in program (only allowed characters are numbers and separator ":")
+  PR_ERR_BAD_CHAR,        // a step is not made of 3 numbers and 2 separators ":"
   PR_ERR_TOO_HOT,         // exceeded max temperature defined in MAX_Temp
   PR_ERR_TOO_COLD,        // temperature redout below MIN_Temp
   PR_ERR_TOO_HOT_HOUSING, // housing temperature exceeded
@@ -286,6 +287,7 @@ fs::FS *Web_FS=&SPIFFS;     // where the web pages are: Web_part, or SPIFFS on a
 */
 #define PREFS_FILE "/etc/pidkiln.conf"
 #define PREFS_FILE_NEW "/etc/pidkiln.new"   // being written, replaces PREFS_FILE once complete
+#define PRG_NEW_DIRECTORY "/prg_new"        // complete programs that are about to replace the ones in PRG_DIRECTORY
 
 // Other variables
 //

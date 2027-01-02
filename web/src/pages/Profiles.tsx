@@ -2,15 +2,19 @@ import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FileText, Download, Trash2, Upload } from "lucide-react";
+import { FileText, Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { useRef } from "react";
+import { ProfileEditor } from "@/components/ProfileEditor";
+import { decodeText, nameError, newStep, parseProfile, type Profile } from "@/lib/profile";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 const Profiles = () => {
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const [editing, setEditing] = useState<{ name: string | null; profile: Profile } | null>(null);
 
   const { data: programs = [], isLoading } = useQuery({
     queryKey: ["programs"],
@@ -33,7 +37,11 @@ const Profiles = () => {
   });
 
   const uploadMutation = useMutation({
-    mutationFn: api.uploadProgram,
+    mutationFn: async (file: File) => {
+      const problem = nameError(file.name.replace(/\.[^.]*$/, ""));
+      if (problem) throw new Error(problem);
+      return api.uploadProgram(new File([decodeText(await file.arrayBuffer())], file.name, { type: "text/plain" }));
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["programs"] });
       toast.success("Program uploaded");
@@ -42,15 +50,50 @@ const Profiles = () => {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const editMutation = useMutation({
+    mutationFn: api.getProgramFile,
+    onSuccess: (text, name) => setEditing({ name, profile: parseProfile(text) }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const saveProgram = async (name: string, text: string) => {
+    await api.uploadProgram(new File([text], name, { type: "text/plain" }));
+    queryClient.invalidateQueries({ queryKey: ["programs"] });
+    toast.success(`${name} saved. Press Load to use it.`);
+    setEditing(null);
+  };
+
   const handleUpload = (e: React.FormEvent) => {
     e.preventDefault();
     const file = fileRef.current?.files?.[0];
     if (file) uploadMutation.mutate(file);
   };
 
+  if (editing) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Temperature Profiles" breadcrumbs={[{ label: "Profiles" }]} />
+        <ProfileEditor
+          fileName={editing.name}
+          initial={editing.profile}
+          existing={programs.map((p) => p.name)}
+          onSave={saveProgram}
+          onClose={() => setEditing(null)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader title="Temperature Profiles" breadcrumbs={[{ label: "Profiles" }]} />
+
+      <Button
+        className="font-heading text-sm"
+        onClick={() => setEditing({ name: null, profile: { description: "", notes: "", steps: [newStep()] } })}
+      >
+        <Plus className="h-4 w-4 mr-1" /> New
+      </Button>
 
       <div className="rounded-lg border border-border bg-card overflow-hidden">
         <Table>
@@ -66,7 +109,7 @@ const Profiles = () => {
             {isLoading ? (
               <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">Loading...</TableCell></TableRow>
             ) : programs.length === 0 ? (
-              <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-8">No programs found. Upload a program file below.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-8">No programs found. Press New, or upload a program file below.</TableCell></TableRow>
             ) : programs.map((p) => (
               <TableRow key={p.name}>
                 <TableCell>
@@ -76,11 +119,14 @@ const Profiles = () => {
                   </div>
                 </TableCell>
                 <TableCell className="font-mono text-sm text-muted-foreground">{p.size}</TableCell>
-                <TableCell className="text-sm text-muted-foreground">{p.description}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">{p.description.replace(/^#\s*/, "")}</TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
                     <Button variant="ghost" size="sm" className="text-primary hover:text-primary" onClick={() => loadMutation.mutate(p.name)}>
                       <Download className="h-3.5 w-3.5 mr-1" /> Load
+                    </Button>
+                    <Button variant="ghost" size="sm" disabled={editMutation.isPending} onClick={() => editMutation.mutate(p.name)}>
+                      <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
                     </Button>
                     <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => deleteMutation.mutate(p.name)}>
                       <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete

@@ -41,6 +41,7 @@ All `.ino` files compile as a **single Arduino sketch**. `ESP32Kiln.h` is the sh
 | [partitions.csv](partitions.csv) | Flash layout: 2 x 1.6 MB application, 384 KB `www` (image of `data/`), 444 KB `spiffs` (user files). `www` must stay before `spiffs`: `Update` ignores the label and writes to the first SPIFFS. Build with the `min_spiffs` scheme, keep the program under 1638400 bytes |
 | [ESP32Kiln_addons.ino](ESP32Kiln_addons.ino) | Thermocouple module reads over HSPI (MAX31856/MAX31855/MAX6675), relay control (SSR, optional EMR) |
 | [ESP32Kiln_sensor.h](ESP32Kiln_sensor.h) | Sensor data decoding, temperature limits, heating supervision — no Arduino dependency, tested by `test/run.sh` |
+| [ESP32Kiln_profile.h](ESP32Kiln_profile.h) | Program file check and UTF-8 helpers — no Arduino dependency, tested by `test/run.sh`. Saving goes through `Save_program()`: check first, then replace |
 | [ESP32Kiln_input.ino](ESP32Kiln_input.ino) | Rotary encoder interrupt handler, button detection |
 | [ESP32Kiln_net.ino](ESP32Kiln_net.ino) | WiFi setup, NTP sync, updates from the Arduino IDE (`OTA_loop()`) |
 | [ESP32Kiln_prefs.ino](ESP32Kiln_prefs.ino) | INI-format config file read/write from SPIFFS |
@@ -101,4 +102,4 @@ Runtime config is in `data/etc/pidkiln.conf` (INI format). It holds the defaults
 600:100:30
 ```
 
-Max 40 steps per program, max 10KB file size.
+Max 40 steps per program, max 10KB file size. UTF-8, the first `#` line is the description. Rules in [ESP32Kiln_profile.h](ESP32Kiln_profile.h), repeated for the editor in `web/src/lib/profile.ts` and for the mock in `web/mock/kilnMock.ts`: change them together.

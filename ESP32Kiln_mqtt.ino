@@ -260,7 +260,7 @@ uint8_t cmd=MQTT_pending_cmd.exchange(MQTT_CMD_NONE);
   s.start=Program_run_start;
   s.end=Program_run_end;
   strlcpy(s.program,Program_run_name ? Program_run_name : "",sizeof(s.program));
-  strlcpy(s.description,Program_run_desc ? Program_run_desc : "",sizeof(s.description));
+  utf8_copy(s.description,Program_run_desc ? Program_run_desc : "",sizeof(s.description));
 
   portENTER_CRITICAL(&MQTT_mux);
   MQTT_snapshot=s;

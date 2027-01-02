@@ -54,23 +54,6 @@
 //#define DEBUG false
 
 
-// Function check is uploaded file has only ASCII characters - this to be modified in future, perhaps to even narrowed down.
-// Currently excluded are non printable characters, except new line and [] brackets. [] are excluded mostly for testing purpose.
-// This way it should be faster then traversing char array
-boolean check_valid_chars(byte a){
-  if(a==0 || a==9 || a==95) return true; // end of file, tab, _
-  if(a==10 || a==13) return true; // new line - Line Feed, Carriage Return
-  if(a>=32 && a<=90) return true; // All basic characters, capital letters and numbers
-  if(a>=97 && a<=122) return true; // small letters
-  DBG Serial.print("[MAIN]  Faulty character ->");
-  DBG Serial.print(a,DEC);
-  DBG Serial.print(" ");
-  DBG Serial.write(a);
-  DBG Serial.println();
-  return false;
-}
-
-
 // Check filename if it has only letters, numbers and . _ characters - other are not allowed for easy parsing and transfering
 //
 boolean valid_filename(char *file){

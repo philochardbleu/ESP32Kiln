@@ -46,29 +46,11 @@ void IRAM_ATTR onTimer(){
 //
 byte add_program_line(String& linia){
 uint16_t prg[3];
-uint8_t a=0,pos=2;
-int multi=1;
+PROFILE_ERROR err;
 
-  // Looking for line dddd:dddd:dddd (temperature:time in minutes:time in minutes) - assume max 1350:9999:9999
-  char p_line[15];
-  strcpy(p_line,linia.c_str());
-  DBG dbgLog(LOG_DEBUG,"[PRG] Sanitizing line: '%s'\n",p_line);
-  a=linia.length(); // going back to front
-  prg[2]=0;prg[1]=prg[0]=0;
-  while(a--){
-    if(p_line[a]=='\0') continue;
-    //DBG Serial.printf(" %d(%d)\n",(byte)p_line[a],a);
-    if(p_line[a]<48 || p_line[a]>58) return 3;  // if this are not numbers or : - exit  
-    if(p_line[a]==58){ // separator :
-      multi=1;
-      pos--;
-    }else{
-      //DBG Serial.printf("pos: %d, multi: %d, prg[%d] is %d, current value:%d\n",pos,multi,pos,prg[pos],p_line[a]-48);
-      prg[pos]+=multi*(p_line[a]-48);
-      multi*=10;
-    }
-  }
-  if(prg[0]>Max_allowed_temp()) return 4;   // check if we do not exceed max temperature or thermocouple range
+  DBG dbgLog(LOG_DEBUG,"[PRG] Sanitizing line: '%s'\n",linia.c_str());
+  if((err=profile_step(linia.c_str(),linia.length(),Max_allowed_temp(),prg))) return err;   // also checks max temperature and thermocouple range
+  if(Program_size>=MAX_PRG_LENGTH) return PROFILE_LONG_LINE;    // too many steps
   Program[Program_size].temp=prg[0];
   Program[Program_size].togo=prg[1];
   Program[Program_size].dwell=prg[2];
@@ -84,12 +66,11 @@ uint8_t Load_program(char *file){
 String line;
 char file_path[32];
 uint8_t err=0;
-uint16_t pos=0;
-int sel;
+int pos,sel;
 File prg;
 
-  if(file){  // if function got an argument - this can happen if you want to validate new program uploaded by http
-    sprintf(file_path,"%s/%s",PRG_Directory,file);
+  if(file){  // if function got an argument
+    if(snprintf(file_path,sizeof(file_path),"%s/%s",PRG_Directory,file)>=(int)sizeof(file_path)) return Cleanup_program(1);
     DBG dbgLog(LOG_DEBUG,"[PRG] Got pointer to load:'%s'\n",file);
     Program_name=String(file);
   }else{
@@ -117,18 +98,18 @@ File prg;
         }
       }else{
         // Sanitize every line - if it's have a comment - strip ip, then check if this are only numbers and ":" - otherwise fail
-        if(pos=line.indexOf("#")){
+        if((pos=line.indexOf("#"))>0){
           line=line.substring(0,pos);
           line.trim(); // trim again after removing comment
         }
         
-        if(line.length()>15) return Cleanup_program(2);  // program line too long
-        else if(err=add_program_line(line)) return Cleanup_program(err); // line adding failed!!
+        if(err=add_program_line(line)) return Cleanup_program(err); // line adding failed!!
         
         DBG dbgLog(LOG_DEBUG,"[PRG] San line: '%s'\n",line.c_str());
       }
     }
     DBG dbgLog(LOG_DEBUG,"[PRG] Found description: %s\n",Program_desc.c_str());
+    if(!Program_size) return Cleanup_program(PROFILE_BAD_STEP);   // no step at all
     if(!Program_desc.length()) Program_desc="No description";   // if after reading file program still has no description - add it
     
     return 0;

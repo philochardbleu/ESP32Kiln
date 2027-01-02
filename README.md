@@ -288,6 +288,25 @@ After the first upload over USB, the program can be updated in two ways. Program
 
 Both are refused while the kiln is running (also paused or during PID tuning): the network port disappears from the Arduino IDE, and the web page answers "The kiln is running, update refused". A program can't be started during an update.
 
+## Firing programs
+
+The Profiles page of the web interface lists the programs. New and Edit open an editor: name, description, steps, curve and total duration. Changing the name in Edit saves a copy. Saving does not change the program already loaded: press Load to use the new version.
+
+Programs are text files, that can also be made on a computer and sent with Upload:
+
+```
+# Biscuit, séchage lent
+# Any other comment
+120:60:30    # target °C : minutes to reach it : minutes to hold it
+1000:300:15
+```
+
+- The first line starting with `#` is the description shown on the LCD and in Home Assistant. Everything after a `#` is a comment, accents are accepted. The file has to be in UTF-8; the web page converts the files of old Windows editors.
+- A step is exactly 3 whole numbers, up to 9999, without spaces between them. 1 to 40 steps, 10 KB at most.
+- The name has 19 characters at most with `.txt`: letters without accents, digits, `.` and `_`.
+
+The board checks the whole file before it touches the stored one. If something is wrong, it says in which line, and the previous program stays as it was. This is also true if the storage is full or the power is cut while saving.
+
 ## Who can command the kiln
 
 The web page asks for a login. The board then creates a random string of 128 bits (32 characters), only for this browser: without it, start, pause, stop, abort, the live readings, the programs and the updates are refused. It is never stored in the code nor in the flash. It ends after 24 hours without use, or when the board restarts: log in again.
