@@ -59,6 +59,7 @@ All `.ino` files compile as a **single Arduino sketch**. `ESP32Kiln.h` is the sh
 - **MQTT task** (core 1): all broker traffic; exchanges only a snapshot and a pending command with the program task (`mqtt_loop()`)
 - **Time**: NTP can set the clock during a firing. Anything that controls the firing uses `Uptime()` or `millis()`, never `time()`; `Clock_check()` moves the dates shown
 - **Encoder ISR**: interrupt-driven, updates LCD state
+- **Faults**: `ABORT_Program()` with anything but `PR_ERR_USER_ABORT` sets `Fault_lock`, and `Claim_run()` then refuses until a real power-on (`fault_at_start()`, tested). Owner's choice: after a fault the cause is looked for, the firing is never started again. Set `Program_error=Fault_lock`, not 0, when a program is loaded
 - **Updates** (ArduinoOTA in the program task, `/api/flash` in the HTTP task): an update and a running kiln exclude each other. Anything that starts heating must go through `Claim_run()`, anything that writes the flash partitions through `Claim_update()`
 
 The watchdog timer is explicitly disabled in `setup()` to prevent false resets from AsyncTCP.

@@ -290,7 +290,7 @@ void Load_program_to_run(){
   Program_run_name=(char *)MALLOC((Program_name.length()+1)*sizeof(char));
   strcpy(Program_run_name,Program_name.c_str());
   Program_run_size=Program_size;
-  Program_error=0;
+  Program_error=Fault_lock;   // another program does not make a fault go away
   Program_run_state=PR_READY;
 }
 
@@ -307,12 +307,12 @@ boolean Program_active(){
 }
 
 
-// Go to a state that heats (start of a program or of the PID tuning). Refused during an update
+// Go to a state that heats (start of a program or of the PID tuning). Refused during an update, and after a fault until the power is cut
 //
 boolean Claim_run(PROGRAM_RUN_STATE state){
 boolean ok;
   portENTER_CRITICAL(&Claim_mux);
-  ok=!Update_running && !Program_active();
+  ok=!Update_running && !Program_active() && !Fault_lock;
   if(ok) Program_run_state=state;
   portEXIT_CRITICAL(&Claim_mux);
   return ok;
@@ -334,7 +334,12 @@ boolean ok;
 // Description of the last program error or of current thermocouple problem - empty if everything is fine
 //
 const char *Program_error_text(){
-  switch(Program_error){
+  return Error_text(Program_error);
+}
+
+
+const char *Error_text(uint8_t error){
+  switch(error){
     case PR_ERR_TOO_HOT: return TXT("Température de sécurité dépassée. Mettez le bouton général sur 0 !","Safety temperature exceeded. Set the main switch to 0!");
     case PR_ERR_TOO_COLD: return TXT("Température sous le minimum","Temperature below minimum");
     case PR_ERR_TOO_HOT_HOUSING: return TXT("Carter du four trop chaud","Housing too hot");
@@ -421,8 +426,11 @@ void END_Program(){
 
 // Abort program if something goes wrong - this has no real meaning now - perhaps later...
 //
+// Everything but an abort asked by the user is a fault: no heating any more until the power is cut, so that its cause is looked for
+//
 void ABORT_Program(uint8_t error){
 
+  if(Program_active() && error!=PR_ERR_USER_ABORT) Fault_lock=error;    // before the state changes: nothing can start in between
   if(Program_run_state==PR_CALIBRATE){
     Program_error=error;
     CalibrateAbort();
@@ -579,9 +587,19 @@ void START_Program(){
 
   if(Program_run_state==PR_NONE || Program_active() || !Program_run_size) return; // check if program is ready (we can start also from ended,failed etc,) and not already running
 
+  if(Fault_lock){
+    DBG dbgLog(LOG_ERR,"[PRG] Not starting - locked after error %d, cut the power first\n",Fault_lock);
+    Program_error=Fault_lock;
+    return;
+  }
   if(TempA_status!=TC_OK){
     DBG dbgLog(LOG_ERR,"[PRG] Not starting - %s\n",TC_status_text(TempA_status));
     Program_error=PR_ERR_NO_SENSOR;
+    return;
+  }
+  if(kiln_temp<Prefs[PRF_MIN_TEMP].value.uint8){    // a cold room is not a fault: refuse now, rather than abort and lock one second later
+    DBG dbgLog(LOG_ERR,"[PRG] Not starting - under MIN temperature\n");
+    Program_error=PR_ERR_TOO_COLD;
     return;
   }
   // Limits could have changed since program was loaded
@@ -601,6 +619,7 @@ void START_Program(){
   Program_start_temp=kiln_temp;
   Energy_Usage=0;
   Program_error=0;
+  Fault_last=0;
   TempA_errors=TempB_errors=0;  // Reset temperature errors
   pid_out=0;
   
@@ -642,9 +661,10 @@ double top=Program_start_temp;    // a program can start in a hot kiln and only 
 
 // Mark kept in flash while the kiln is fired. Found at start, it means that the firing did not reach its end.
 // Written after one minute and removed once, so two flash writes for each firing and none when the board is just turned on and off.
-// An error keeps it, as the power can go off before anybody reads the message. Removed when another program is loaded
+// Removed when another program is loaded. After a fault, the memory of faults below takes its place
 //
 boolean Firing_mark=false;
+FAULT_MEMORY Fault_saved={0,0};   // what is in the flash
 
 void Load_firing_mark(){
 Preferences nvs;
@@ -652,8 +672,40 @@ Preferences nvs;
   DBG dbgLog(LOG_INFO,"[PRG] Reset reason: %d\n",(int)esp_reset_reason());
   if(!nvs.begin("kiln",true)) return;   // nothing saved yet
   Firing_mark=nvs.isKey("firing");
+  Fault_saved.lock=nvs.getUChar("fault",0);
+  Fault_saved.last=nvs.getUChar("fault_last",0);
   nvs.end();
-  if(Firing_mark) Program_error=PR_ERR_INTERRUPTED;
+
+  // The reset button of the board and the USB tools look like a power-on too. The restart of the menu and the one after an update do not
+  esp_reset_reason_t reason=esp_reset_reason();
+  FAULT_MEMORY f=fault_at_start(Fault_saved,reason==ESP_RST_POWERON,Firing_mark && reason!=ESP_RST_SW,PR_ERR_INTERRUPTED);
+  Fault_lock=f.lock;
+  Fault_last=f.last;
+  Save_faults();
+  if(Fault_lock) Program_error=Fault_lock;
+  else if(Fault_last) Program_error=Fault_last;
+  else if(Firing_mark) Program_error=PR_ERR_INTERRUPTED;
+}
+
+
+// Keep the faults in flash. Called every second by the program task, writes only when something has changed
+//
+void Save_faults(){
+Preferences nvs;
+uint8_t lock=Fault_lock,last=Fault_last;
+
+  if(lock==Fault_saved.lock && last==Fault_saved.last) return;
+  if(!nvs.begin("kiln",false)) return;
+  // First the one that is added: a power cut before the other is removed must not lose the cause
+  if(last && last!=Fault_saved.last) nvs.putUChar("fault_last",last);
+  if(lock!=Fault_saved.lock){
+    if(lock) nvs.putUChar("fault",lock);
+    else nvs.remove("fault");
+  }
+  if(!last && Fault_saved.last) nvs.remove("fault_last");
+  nvs.end();
+  Fault_saved.lock=lock;
+  Fault_saved.last=last;
 }
 
 // Called every second by the program task
@@ -668,7 +720,7 @@ Preferences nvs;
     else want=true;
   }else{
     seconds=0;
-    if(!Program_error || Program_error==PR_ERR_USER_ABORT) want=false;
+    if(!Program_error || Program_error==PR_ERR_USER_ABORT || Fault_saved.lock) want=false;
   }
   if(want==Firing_mark) return;
   Firing_mark=want;
@@ -797,6 +849,7 @@ void Program_Loop(void *parameter)
         fired = true;
         SAFETY_Check();
       }
+      Save_faults();    // first: it replaces the mark after a fault
       Update_firing_mark();
 
       // Do the PID stuff
@@ -808,6 +861,7 @@ void Program_Loop(void *parameter)
         {
           DBG dbgLog(LOG_ERR, "[PRG] Temperature is rising and no program is running - SSR stuck?\n");
           Program_error = PR_ERR_HEATER_STUCK;
+          Fault_lock = PR_ERR_HEATER_STUCK;
           START_Alarm();
           Heat_guard.reset();
         }

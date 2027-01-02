@@ -189,6 +189,24 @@ inline bool ssr_fan_wanted(bool on, float temp, uint16_t limit, uint16_t off, bo
 
 
 /*
+** Lock after a fault
+*/
+// Error numbers, 0 = none. lock - fault that forbids any heating until the power is cut, last - the one before the power came back, only to be read
+struct FAULT_MEMORY {
+  uint8_t lock, last;
+};
+
+// What to do with the saved faults when the controller starts. Only a real power-on takes the lock away: the cause stays readable as the last fault.
+// crashed - a firing was cut by a reset that nobody asked for, crash - its error number
+inline FAULT_MEMORY fault_at_start(FAULT_MEMORY saved, bool power_on, bool crashed, uint8_t crash) {
+  if (power_on) {
+    if (saved.lock) { saved.last = saved.lock; saved.lock = 0; }
+  } else if (crashed && !saved.lock) saved.lock = crash;
+  return saved;
+}
+
+
+/*
 ** Heating supervision
 */
 typedef enum {

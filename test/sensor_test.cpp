@@ -101,6 +101,18 @@ int main() {
   RUN(36000, 20 + (s % 7200) * 0.004, 0, false, false, 0);   CHECK(st == HEAT_OK);        // no program: warm day
   RUN(36000, s < 3000 ? 900 - s * 0.1 : 600 + (s - 3000) * 0.1, 0, false, false, 0); CHECK(st == HEAT_STUCK && s > 3400 && s < 3600);  // SSR fails while cooling, no program
 
+  // Lock after a fault (error 9), crash during a firing is 18
+  FAULT_MEMORY f;
+  #define START(l, la, on, cr) f = FAULT_MEMORY{l, la}; f = fault_at_start(f, on, cr, 18)
+  START(0, 0, true, false);  CHECK(!f.lock && !f.last);
+  START(9, 0, true, false);  CHECK(!f.lock && f.last == 9);       // power was cut: free, cause still readable
+  START(9, 3, true, true);   CHECK(!f.lock && f.last == 9);
+  START(0, 9, true, false);  CHECK(!f.lock && f.last == 9);       // and after another power cut
+  START(9, 0, false, false); CHECK(f.lock == 9 && !f.last);       // restarted from the menu or after an update: still locked
+  START(9, 0, false, true);  CHECK(f.lock == 9);                  // first cause is kept
+  START(0, 0, false, true);  CHECK(f.lock == 18);                 // crash during a firing
+  START(0, 0, true, true);   CHECK(!f.lock && !f.last);           // power failure during a firing is not a fault of the kiln
+
   printf("%d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;
 }

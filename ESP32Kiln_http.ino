@@ -710,7 +710,7 @@ void ws_push_state() {
   json += ",\"int_temp\":" + String(int_temp, 1);
   json += ",\"case_temp\":" + String(case_temp, 1);
   json += ",\"sensor_ok\":" + String(TempA_status == TC_OK ? "true" : "false");
-  json += ",\"error_text\":\"" + String(Program_error_text()) + "\"";
+  json += ",\"error_text\":\"" + String(Program_error_text()) + (Fault_lock ? TXT(" - Cuisson bloquée : trouvez la cause, puis coupez et remettez le courant."," - Firing locked: find the cause, then turn the power off and on again.") : "") + "\"";
   json += ",\"heat_pct\":" + String(ht, 1);
   json += ",\"temp_incr\":" + String(temp_incr, 1);
   json += ",\"step\":" + String(Program_run_step + 1);

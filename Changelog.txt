@@ -1,4 +1,8 @@
 2.1 (2026.12.29)
+- after a fault, nothing can heat any more (program or PID tuning, from the LCD, the web page or MQTT) until the power is cut: its cause has to be looked for. The lock survives a restart and an update
+- the cause of the fault is kept: shown on the start screen while the kiln is locked, and after the power came back until the next firing starts
+- a firing cut by a crash of the controller counts as a fault
+- a firing is refused, instead of aborted, when the kiln is under MIN_Temperature at the start
 - the second relay (GPIO21) is off by default: EMR_RELAY_PIN in ESP32Kiln.h. Its entity is removed from Home Assistant
 - a stuck SSR is also detected after the firing, with alarm; messages say to set the main switch to 0, also at the normal end
 - a firing is aborted 10C over the highest temperature of its program, instead of MAX_Temperature. MAX_Temperature is 1200C by default

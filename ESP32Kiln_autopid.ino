@@ -20,6 +20,14 @@ KilnATune aTune(&kiln_temp, &pid_out, &set_temp, &now, DIRECT);
 void CalibrateInit()
 {
     if (Program_active()) return;
+    if (Fault_lock) {   // no heating after a fault until the power is cut
+        Program_error = Fault_lock;
+        return;
+    }
+    if (kiln_temp < Prefs[PRF_MIN_TEMP].value.uint8 && TempA_status == TC_OK) {
+        Program_error = PR_ERR_TOO_COLD;
+        return;
+    }
     if (TempA_status != TC_OK) {
         Program_error = PR_ERR_NO_SENSOR;
         return;
@@ -31,6 +39,7 @@ void CalibrateInit()
         Program_error = PR_ERR_UPDATE;
         return;
     }
+    Fault_last = 0;
     measureInterval = Prefs[PRF_PID_MEASURE_INTERVAL].value.uint16;
     tuner_id = Prefs[PRF_PID_ALGORITHM].value.uint8;
     set_temp = 300;
