@@ -165,7 +165,9 @@ The pins are not driven while the ESP32 starts and GPIO 19 has no internal pull 
 
 Second relay (optional, off by default): without it, the ESP32 can't cut the power if the SSR fails closed. The firmware then only raises the alarm and asks, on the LCD and in Home Assistant, to cut the power at the main switch. After a firing it goes on watching the temperature: 50°C of rise with the heater off is reported as a stuck SSR. The last protection is then the thermostat of the kiln, to be set about 20°C over the highest temperature of each program: it opens the contactor, and this also turns the ESP32 off.
 
-A firing never starts again by itself. If it was cut by a power failure, a restart or an error, the LCD says so at the next start, until a program is loaded again.
+A firing never starts again by itself. If it was cut by a power failure or a restart, the LCD says so at the next start, until a program is loaded again.
+
+After a fault (thermocouple, temperature over the limit, no rise, stuck SSR, crash of the controller during a firing), the kiln is locked: no program and no PID tuning can start, from the LCD, the web page or MQTT, until the power is cut. Choosing another program, restarting from the menu or updating the firmware does not unlock it. The cause is shown on the start screen, and stays there after the power came back, until the next firing starts: look for it first. Stopping or aborting a firing yourself is not a fault. The reset button of the board counts as a power cut.
 
 To use this relay, uncomment `EMR_RELAY_PIN` in ESP32Kiln.h:
 

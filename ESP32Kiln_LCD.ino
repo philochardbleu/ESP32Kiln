@@ -555,7 +555,7 @@ boolean enabled[5];
   LCD_State=SCR_MAIN_VIEW;
   LCD_Main=MAIN_VIEW3;  // just in case...
 
-  enabled[0]=(Program_run_state==PR_READY || Program_run_state==PR_ENDED || Program_run_state==PR_ABORTED);
+  enabled[0]=!Fault_lock && (Program_run_state==PR_READY || Program_run_state==PR_ENDED || Program_run_state==PR_ABORTED);
   enabled[1]=(Program_run_state==PR_RUNNING || Program_run_state==PR_PAUSED);
   enabled[2]=true;
   enabled[3]=enabled[4]=active;
@@ -720,11 +720,12 @@ uint32_t color;
     LCD_text(TXT("Minuterie 0, variateur max","Timer 0, energy reg. max"),16,266,F_SMALL,C_TEXT);
   }
   // Nothing but the main switch opens the contactor of the kiln
-  if(Program_run_state==PR_ENDED || Program_run_state==PR_ABORTED) LCD_text(TXT("Bouton général sur 0","Set main switch to 0"),16,240,F_MEDIUM,C_TEXT);
+  if(Fault_lock) LCD_text(TXT("Cuisson bloquée après un défaut","Firing locked after a fault"),16,266,F_SMALL,C_ERROR);
+  if(Fault_lock || Program_run_state==PR_ENDED || Program_run_state==PR_ABORTED) LCD_text(TXT("Bouton général sur 0","Set main switch to 0"),16,240,F_MEDIUM,C_TEXT);
 #ifdef MAXCS2
   LCD_text(String(TXT("Carter ","Housing "))+LCD_temp(case_temp)+" °C",SCREEN_W-16,266,F_SMALL,C_MUTED,lgfx::middle_right);
 #else
-  if(TempA_status==TC_OK && !LCD_press_starts()) LCD_text(String(TXT("Module ","Board "))+LCD_temp(int_temp)+" °C",SCREEN_W-16,266,F_SMALL,C_MUTED,lgfx::middle_right);
+  if(TempA_status==TC_OK && !LCD_press_starts() && !Fault_lock) LCD_text(String(TXT("Module ","Board "))+LCD_temp(int_temp)+" °C",SCREEN_W-16,266,F_SMALL,C_MUTED,lgfx::middle_right);
 #endif
 
   // Heating power, times
@@ -875,11 +876,17 @@ static int pos=0,count=0;
       if(LCD_prg[a].temp>max_t) max_t=LCD_prg[a].temp;
       total+=(LCD_prg[a].togo+LCD_prg[a].dwell)*60L;
     }
-    if(Program_error==PR_ERR_INTERRUPTED){
+    if(Fault_lock || Fault_last){   // instead of the description and the graph: the cause has to be looked for first
+      lcd->fillSmoothRoundRect(6,125,SCREEN_W-12,198,8,C_ERROR);
+      LCD_text(Fault_lock ? TXT("Cuisson bloquée","Firing locked") : TXT("Dernier défaut","Last fault"),14,145,F_MEDIUM,C_BG);
+      int y=LCD_text_wrap(Error_text(Fault_lock ? Fault_lock : Fault_last),14,166,SCREEN_W-28,4,F_SMALL,C_BG,22);
+      LCD_text_wrap(Fault_lock ? TXT("Trouvez la cause, puis coupez et remettez le courant.","Find the cause, then turn the power off and on again.")
+                               : TXT("Trouvez la cause avant une nouvelle cuisson.","Find the cause before a new firing."),14,y+8,SCREEN_W-28,3,F_SMALL,C_BG,22);
+    }else if(Program_error==PR_ERR_INTERRUPTED){
       lcd->fillSmoothRoundRect(6,125,SCREEN_W-12,50,8,C_ERROR);
       LCD_text_wrap(Program_error_text(),14,128,SCREEN_W-26,2,F_SMALL,C_BG,21);
     }else LCD_text_wrap(LCD_prg_desc,12,126,SCREEN_W-24,2,F_SMALL,C_MUTED,23);
-    LCD_graph(LCD_prg,LCD_prg_size,20,50,184,254,112,false);
+    if(!Fault_lock && !Fault_last) LCD_graph(LCD_prg,LCD_prg_size,20,50,184,254,112,false);
     LCD_text(TXT("Maximum","Maximum"),12,336,F_SMALL,C_MUTED);
     LCD_text(String(max_t)+" °C",12,360,F_MEDIUM,C_HEAT);
     LCD_text(TXT("Durée","Duration"),130,336,F_SMALL,C_MUTED);
@@ -1041,7 +1048,7 @@ const char *labels[]={TXT("Température","Temperature"),TXT("Durée de montée",
       Program_run_desc=strdup("Manually created quick program.");
       Program_run_name=strdup("QuickProgram");
       Update_program_step(0, qp[0], qp[1], qp[2]);
-      Program_error=0;
+      Program_error=Fault_lock;
       Program_run_state=PR_READY;
       LCD_loaded_at=millis();
       LCD_Main=MAIN_VIEW1;
